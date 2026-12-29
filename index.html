@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>openTerminal</title>
+  </head>
+  <body>
+    <header id="topbar" data-tauri-drag-region>
+      <span class="brand" data-tauri-drag-region>openTerminal</span>
+    </header>
+    <main id="workbench">
+      <div id="left">
+        <section id="map" class="panel"></section>
+        <div id="stats"></div>
+        <section id="processes" class="panel"></section>
+      </div>
+      <section id="hosts" class="panel"></section>
+      <section id="files" class="panel"></section>
+      <section id="activity" class="panel"></section>
+      <section id="terminals" class="panel"></section>
+    </main>
+    <footer id="statusbar"></footer>
+    <div id="dialogs"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
