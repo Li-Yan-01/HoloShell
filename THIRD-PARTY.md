@@ -627,8 +627,8 @@
 | x11-dl | 2.21.0 | MIT |
 | yoke | 0.8.4 | Unicode-3.0 |
 | yoke-derive | 0.8.4 | Unicode-3.0 |
-| zbus | 5.19.1 | MIT |
-| zbus_macros | 5.19.1 | MIT |
+| zbus | 5.19.2 | MIT |
+| zbus_macros | 5.19.2 | MIT |
 | zbus_names | 4.3.5 | MIT |
 | zbus-secret-service-keyring-store | 1.0.1 | MIT OR Apache-2.0 |
 | zcheapstr | 1.4.0 | MIT |
@@ -640,6 +640,6 @@
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
 | zlib-rs | 0.6.10 | Zlib |
 | zmij | 1.0.23 | MIT |
-| zvariant | 5.15.1 | MIT |
+| zvariant | 5.15.2 | MIT |
 | zvariant_derive | 5.15.1 | MIT |
-| zvariant_utils | 4.2.0 | MIT |
+| zvariant_utils | 4.2.1 | MIT |
