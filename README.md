@@ -1,53 +1,70 @@
 # HoloShell
 
-> 早期项目，未经安全审计。它能修改和删除服务器上的文件，使用风险自负，
-> 用于生产环境前请先看 [安全说明](SECURITY.md)。
+**English** | [简体中文](README.zh-CN.md)
 
-开源的 SSH 终端工作台。核心用 Rust 编写（[russh](https://github.com/Eugeny/russh)），
-界面基于 [Tauri 2](https://tauri.app)、TypeScript 和 [xterm.js](https://xtermjs.org)。
+> An early project that has had no security audit. It can change and delete files on
+> your servers: use it at your own risk, and read the [security notes](SECURITY.md)
+> (in Chinese) before using it in production.
 
-![工作台：地图、监控、主机列表、文件管理器和终端](docs/screenshots/workbench.png)
+An open-source SSH workbench. The core is written in Rust ([russh](https://github.com/Eugeny/russh));
+the interface is built on [Tauri 2](https://tauri.app), TypeScript and [xterm.js](https://xtermjs.org).
 
-![编辑器：带行号和语法着色的远程文件](docs/screenshots/editor.png)
+The interface is in Chinese only for now.
 
-截图里的服务器、地址和数据都是演示用的虚构内容。
+![The workbench: map, monitoring, host list, file manager and terminal](docs/screenshots/workbench.png)
 
-## 下载
+![The editor: a remote file with line numbers and syntax colouring](docs/screenshots/editor.png)
 
-安装包在 [Releases](https://github.com/Li-Yan-01/HoloShell/releases) 页面，有 macOS（Apple Silicon、Intel）
-和 Windows（x64、ARM64）四种。它们都没有签名，第一次打开的方法见各版本的说明。
+The servers, addresses and figures in the screenshots are made up for the demonstration.
 
-## 功能
+## Download
 
-- **主机管理**：密码、私钥文件、ssh-agent 三种认证方式
-- **终端**：多标签 SSH 终端与本地终端。
-  输出快过屏幕时，内存有上限（约 4 MB 积压），只保留最新部分并标出跳过了多少；要完整内容请重定向到文件
-- **文件**：SFTP 浏览；上传、下载单个文件或整个文件夹，带进度和取消；删除前显示内容数量并确认
-  （不允许删除根目录和一级目录）；打开“目录跟随”后列表跟随终端所在目录（仅 Linux 服务器）
-- **窗口**（macOS）：红色按钮和 ⌘W 只隐藏应用，连接和未保存的编辑都保留，点程序坞图标恢复；⌘Q 退出
-- **编辑**：双击文件打开编辑器（行号、语法着色、查找替换，⌘S 保存）。支持 UTF-8、GBK、Big5，保存时保持原来的编码、换行符、权限和属主；文件在别处被改过会先询问，可选先备份原文件。只用于 5 MB 以内的文本文件
-- **查找**：按文件名查找当前目录（勾选“子目录”查整棵目录树），勾选“内容”同时查文件内容（慢很多）。结果边查边显示，可随时停止，点结果跳到所在目录。用服务器上的 `find`、`awk` 和 `grep`，只读取、不修改；超过 10 MB 的文件只匹配名称，最多 200 条结果、120 秒
-- **监控**：CPU、内存、网络、硬盘、进程（服务器无需安装任何东西，目前仅支持 Linux）
-- **网络地图**：2D / 3D 点阵地球，连接与传输动画；双击节点直接连接
+Installers are on the [Releases](https://github.com/Li-Yan-01/HoloShell/releases) page, in four kinds:
+macOS (Apple Silicon, Intel) and Windows (x64, ARM64). None of them is signed; each release says how to
+open it the first time.
 
-## 安全
+## Features
 
-漏洞报告方式、程序在服务器上做什么、发往第三方的数据，见 [SECURITY.md](SECURITY.md)。
+- **Hosts**: three ways to sign in: password, private key file, ssh-agent
+- **Terminal**: SSH terminals and local terminals, in tabs.
+  When output arrives faster than the screen can show it, memory use is capped (a backlog of about 4 MB):
+  only the latest part is kept and the terminal says how much was skipped. Redirect to a file to keep everything
+- **Files**: browsing over SFTP; uploading and downloading single files or whole folders, with progress and
+  cancelling; deleting shows how much is inside and asks first (the root and first-level folders cannot be
+  deleted); with "目录跟随" (follow directory) on, the list follows the terminal's directory (Linux servers only)
+- **Window** (macOS): the red button and ⌘W only hide the app, keeping connections and unsaved edits; click the
+  Dock icon to bring it back. ⌘Q quits
+- **Editing**: double-click a file to open the editor (line numbers, syntax colouring, find and replace, ⌘S to
+  save). UTF-8, GBK and Big5 are supported, and saving keeps the file's encoding, line endings, permissions
+  and owner. If the file was changed elsewhere it asks first, and it can back up the original. For text files
+  up to 5 MB
+- **Search**: finds files by name in the current folder (tick "子目录" to search the whole tree); tick "内容"
+  to search file contents as well (much slower). Results appear as they are found, the search can be stopped
+  at any time, and clicking a result goes to its folder. It uses `find`, `awk` and `grep` on the server and
+  only reads. Files over 10 MB are matched by name only; at most 200 results and 120 seconds
+- **Monitoring**: CPU, memory, network, disk and processes (nothing to install on the server; Linux only for now)
+- **Network map**: a 2D map or 3D globe drawn in dots, with animations for connections and transfers;
+  double-click a node to connect
 
-- 密码和私钥口令只保存在系统钥匙串中
-- 首次连接需核对主机指纹；指纹变化时直接拒绝连接
-- 读取 `~/.ssh/known_hosts`，但从不修改它
-- 服务器在地图上的位置按地址自动定位：公网 IP 会发给 ipwho.is 查询；
-  局域网地址不发送，直接画在本机位置。代理把域名解析成占位地址时，
-  域名会发给阿里公共 DNS（dns.alidns.com）查询真实 IP
-- 本机位置默认按公网 IP 自动定位：启动时访问 ip.3322.net（备用
-  [ipip.net](https://www.ipip.net)）取得 IP，再向 [ipwho.is](https://ipwhois.io) 查询坐标，
-  这些服务能看到你的公网 IP。
-  在状态栏里改成固定城市后不再查询本机位置（服务器定位不受影响）
+## Security
 
-## 构建
+How to report a vulnerability, what the program does on a server and what it sends to third parties are in
+[SECURITY.md](SECURITY.md) (in Chinese).
 
-需要 [Rust](https://rustup.rs)、Node.js 20+，macOS 上还需要 Xcode Command Line Tools。
+- Passwords and key passphrases are stored only in the system keychain
+- A host's fingerprint has to be confirmed on the first connection; if it changes, the connection is refused
+- `~/.ssh/known_hosts` is read and never modified
+- Servers are placed on the map by their address: a public IP is sent to ipwho.is to be looked up; a
+  private address is not sent and is drawn where this computer is. When a proxy resolves a domain to a
+  placeholder address, the domain is sent to Alibaba's public DNS (dns.alidns.com) to find the real IP
+- This computer is placed by its public IP by default: on start the app asks ip.3322.net (with
+  [ipip.net](https://www.ipip.net) as a fallback) for the IP and then [ipwho.is](https://ipwhois.io) for the
+  coordinates, so these services see your public IP.
+  Choosing a fixed city in the status bar stops the lookups for this computer (not those for servers)
+
+## Building
+
+You need [Rust](https://rustup.rs) and Node.js 20+, and on macOS the Xcode Command Line Tools.
 
 ```bash
 npm install
@@ -57,30 +74,31 @@ npm install
 npm run tauri dev
 ```
 
-打包：
+To package:
 
 ```bash
 npm run tauri build
 ```
 
-其他系统需要的编译环境见 [Tauri 的准备工作](https://tauri.app/start/prerequisites/)。
+For what other systems need to compile it, see [Tauri's prerequisites](https://tauri.app/start/prerequisites/).
 
-各平台的验证程度：
+How far each platform has been checked:
 
-| 平台 | 状态 |
+| Platform | State |
 | --- | --- |
-| macOS（Apple Silicon） | 日常开发和使用的平台 |
-| macOS（Intel） | 能打出安装包，尚未实际运行 |
-| Windows（x64、ARM64） | 能打出安装包，尚未实际运行 |
-| Linux | 能编译，单元测试和端到端测试通过；界面尚未实际运行，暂不提供安装包 |
+| macOS (Apple Silicon) | The platform it is developed and used on |
+| macOS (Intel) | Installer builds; not yet run |
+| Windows (x64, ARM64) | Installers build; not yet run |
+| Linux | Compiles, and the unit and end-to-end tests pass; the interface has not been run, and there is no installer yet |
 
-## 发布
+## Releasing
 
-安装包由 `.github/workflows/installers.yml` 构建，都没有签名。推送版本标签时，它构建四种安装包并发布到
-Releases；在 Actions 页面手动运行时只构建，安装包挂在那次运行下面。
+The installers are built by `.github/workflows/installers.yml`, and none is signed. When a version tag is
+pushed it builds the four installers and publishes them to Releases; run by hand from the Actions page it
+only builds, and the installers are attached to that run.
 
-发布一个版本：先把 `src-tauri/tauri.conf.json`、`package.json` 和 `Cargo.toml` 里的版本号改成一致并提交，
-再打标签推送。标签必须是 `v` 加版本号，否则不会构建。
+To release a version: set the same version number in `src-tauri/tauri.conf.json`, `package.json` and
+`Cargo.toml` and commit, then tag and push. The tag has to be `v` followed by that version, or nothing is built.
 
 ```bash
 git tag v0.1.0
@@ -90,49 +108,51 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-带连字符的标签（如 `v0.2.0-beta.1`）发布为预发布版本。发布说明的开头来自 `.github/release-notes.md`。
+A tag with a hyphen (such as `v0.2.0-beta.1`) is published as a pre-release. The release notes start with
+`.github/release-notes.md`.
 
-## 测试
+## Testing
 
-单元测试：
+Unit tests:
 
 ```bash
 cargo test
 ```
 
-端到端测试（在 127.0.0.1 上启动一个临时 `sshd`，结束后自动清理）：
+End-to-end tests (they start a temporary `sshd` on 127.0.0.1 and clean up afterwards):
 
 ```bash
 scripts/test-openssh.sh
 ```
 
-连接与传输的性能基准（经由模拟 50ms 往返延迟的本机代理，需要 Python 3）：
+Benchmarks for connecting and transferring (through a local proxy that simulates a 50 ms round trip; needs Python 3):
 
 ```bash
 scripts/bench.sh 50 --release
 ```
 
-终端没有启用 WebGL 渲染：它会让内存多占约 70 MB。地图上的陆地点阵
-由 `node scripts/land-dots.mjs` 预先生成。
+The terminal does not use WebGL rendering: it would take about 70 MB more memory. The land dots on the map
+are generated ahead of time by `node scripts/land-dots.mjs`.
 
-## 目录结构
+## Layout
 
-| 路径 | 内容 |
+| Path | Contents |
 | --- | --- |
-| `crates/core` | SSH、SFTP、监控、主机存储，不依赖界面 |
-| `src-tauri` | Tauri 命令层 |
-| `src` | 界面 |
+| `crates/core` | SSH, SFTP, monitoring and host storage, independent of the interface |
+| `src-tauri` | The Tauri command layer |
+| `src` | The interface |
 
-## 配置文件
+## Configuration files
 
-macOS 上位于 `~/Library/Application Support/dev.holoshell.desktop/`：
-`hosts.json`（主机列表，不含密码）和 `known_hosts`。
+On macOS they are in `~/Library/Application Support/dev.holoshell.desktop/`:
+`hosts.json` (the host list, without passwords) and `known_hosts`.
 
-## 尚未实现
+## Not implemented yet
 
-音效、⌘K 快速操作、主机分组树、跳板机、端口转发、导入 `~/.ssh/config`、
-macOS / BSD 服务器监控。
+Sound effects, ⌘K quick actions, a tree of host groups, jump hosts, port forwarding, importing
+`~/.ssh/config`, and monitoring of macOS and BSD servers.
 
-## 许可证
+## License
 
-[MIT](LICENSE)。依赖组件及其许可证见 [THIRD-PARTY.md](THIRD-PARTY.md)。
+[MIT](LICENSE). The components it depends on and their licenses are listed in [THIRD-PARTY.md](THIRD-PARTY.md)
+(in Chinese).
