@@ -1,8 +1,13 @@
-# Builds the Linux and Windows installers. Started by hand from the Actions
+# Builds the Linux, Windows and macOS installers. Started by hand from the Actions
 # page ("Run workflow") or with `gh workflow run installers.yml`; the
 # installers are then attached to the run as artifacts.
 #
-# They are not signed: Windows shows a SmartScreen warning before running them.
+# They are not signed: Windows shows a SmartScreen warning before running them,
+# and macOS refuses a downloaded copy until it is opened from the context menu
+# (or `xattr -dr com.apple.quarantine openTerminal.app` is run on it).
+#
+# In a private repository a minute on a macOS machine counts as ten, and on a
+# Windows machine as two.
 name: Installers
 
 on:
@@ -34,6 +39,17 @@ jobs:
             os: windows-latest
             target: aarch64-pc-windows-msvc
             args: --target aarch64-pc-windows-msvc --bundles nsis
+          - name: macOS ARM64
+            id: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin --bundles dmg
+          # Built on the Apple Silicon machine for Intel Macs.
+          - name: macOS x86_64
+            id: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin --bundles dmg
     steps:
       - uses: actions/checkout@v4
 
@@ -75,3 +91,4 @@ jobs:
             target/**/release/bundle/appimage/*.AppImage
             target/**/release/bundle/nsis/*.exe
             target/**/release/bundle/msi/*.msi
+            target/**/release/bundle/dmg/*.dmg
