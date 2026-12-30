@@ -1,6 +1,7 @@
 // The network map: a dot-matrix world drawn on a canvas, flat or as a globe,
 // with animated links from this computer to connected hosts.
 
+import { listen } from "@tauri-apps/api/event";
 import { geoDistance, geoGraticule10, geoInterpolate, geoOrthographic, geoPath } from "d3-geo";
 import type { Location } from "../api";
 import { hostLocation, localCity, transferRoute } from "../location";
@@ -8,6 +9,7 @@ import { hostForm } from "../dialogs";
 import { h, icon, iconButton, panelHeader } from "../dom";
 import { hostById, hostState, on, setActive, store, type TransferState } from "../store";
 import { ROWS, STEP } from "../land-dots";
+import { createGlobe, type Globe } from "./globe";
 import { connectAndOpen } from "./terminals";
 
 const COLORS = {
@@ -46,6 +48,24 @@ function sharpness(width: number, height: number) {
   return large ? { map: Math.min(screen, 1.5), land: 1 } : { map: screen, land: screen };
 }
 
+/** Left alone, the globe turns: degrees a second, a full turn in two minutes. */
+const SPIN = 3;
+/** While it does, a frame is due when the surface has moved this many pixels. */
+const SPIN_STEP = 1.2;
+/** And while the dashes of a link that is being made march along it. */
+const MARCH_FRAME = 33;
+
+/** A light takes this long to travel a link, in milliseconds. */
+const LIGHT_TIME = 2400;
+/** Its width. */
+const LIGHT = 4.8;
+/** The number of straight pieces its way is made of. */
+const LIGHT_STEPS = 40;
+/** It comes out of one end of the link and goes out in the other. */
+const lightOpacity = (t: number) => Math.max(0, Math.min(1, t / 0.05, (1 - t) / 0.05));
+/** How long it then holds still after being moved or turned to a host. */
+const REST = 4000;
+
 const wrap = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
 const RAD = Math.PI / 180;
 
@@ -68,6 +88,33 @@ export function mountMap(root: HTMLElement) {
   const view = { lon: localCity().lon, lat: 15 };
   let goal: { lon: number; lat: number } | null = null;
   let lockStarted = 0;
+  let restUntil = 0;
+  const rest = () => (restUntil = performance.now() + REST);
+  /** The pointer is on a host: its marker stays put to be clicked. */
+  let pointed = false;
+  // Set by anything that changes the picture; animations redraw regardless.
+  let dirty = true;
+  /** What the next frame is waiting for, if one is on its way. */
+  let waiting: { timer?: ReturnType<typeof setTimeout> } | null = null;
+  /** Asks for a frame, at once or so that it is drawn `after` milliseconds from this one. */
+  function next(after = 0) {
+    if (waiting) {
+      if (after > 0 || waiting.timer === undefined) return;
+      // Something changed while a later frame was waiting.
+      clearTimeout(waiting.timer);
+    }
+    const request = () => {
+      waiting = {};
+      requestAnimationFrame(frame);
+    };
+    // A frame comes within 16 ms of being asked for: 8 on average.
+    if (after > 20) waiting = { timer: setTimeout(request, after - 8) };
+    else request();
+  }
+  const invalidate = () => {
+    dirty = true;
+    next();
+  };
   type Box = { left: number; top: number; width: number };
   let markers: { x: number; y: number; hostId: string; label?: Box }[] = [];
   let size = { width: 0, height: 0 };
@@ -152,6 +199,7 @@ export function mountMap(root: HTMLElement) {
       goal = { lon: local.lon, lat: 15 };
     }
     lockStarted = performance.now();
+    invalidate();
   }
   on(["active", "local"], focusActive);
   let lastStatuses = "";
@@ -198,11 +246,16 @@ export function mountMap(root: HTMLElement) {
   let drag: { x: number; y: number; moved: boolean } | null = null;
   canvas.addEventListener("pointerdown", (event) => {
     drag = { x: event.clientX, y: event.clientY, moved: false };
+    next();
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener("pointermove", (event) => {
     if (!drag) {
-      canvas.style.cursor = hostAt(event.offsetX, event.offsetY) ? "pointer" : "";
+      const over = hostAt(event.offsetX, event.offsetY) !== undefined;
+      if (over === pointed) return;
+      pointed = over;
+      canvas.style.cursor = pointed ? "pointer" : "";
+      next();
       return;
     }
     const dx = event.clientX - drag.x;
@@ -213,6 +266,12 @@ export function mountMap(root: HTMLElement) {
     view.lat = Math.max(-60, Math.min(70, view.lat + dy * speed));
     drag = { x: event.clientX, y: event.clientY, moved: true };
     goal = null;
+    rest();
+    invalidate();
+  });
+  canvas.addEventListener("pointerleave", () => {
+    pointed = false;
+    next();
   });
   canvas.addEventListener("pointerup", (event) => {
     if (drag && !drag.moved) {
@@ -224,6 +283,7 @@ export function mountMap(root: HTMLElement) {
         if (hostId) setActive(hostId);
       }
     }
+    if (drag?.moved) rest();
     drag = null;
   });
   canvas.addEventListener("dblclick", async (event) => {
@@ -237,6 +297,7 @@ export function mountMap(root: HTMLElement) {
     (event) => {
       event.preventDefault();
       zoom = Math.max(0.8, Math.min(6, zoom * Math.exp(-event.deltaY * 0.002)));
+      rest();
     },
     { passive: false },
   );
@@ -340,24 +401,62 @@ export function mountMap(root: HTMLElement) {
     }
   }
 
-  // The globe and land change only when the view does, so they are kept in a
-  // canvas of their own and copied into each frame.
-  const backdrop = document.createElement("canvas");
+  // The globe and land change only when the view does, so they have a canvas
+  // of their own under the one for hosts and links, which is drawn far more often.
+  const backdrop = h("canvas", { "aria-hidden": "true" });
+  canvas.before(backdrop);
   let backdropKey = "";
+
+  /** In place of the backdrop while the globe is shown. */
+  let sphere: Globe | null = null;
+  /** Without WebGL the globe is drawn like the flat map. */
+  let noSphere = false;
+
+  /** True if the graphics card has drawn the globe. */
+  function drawSphere() {
+    if (!globe || noSphere) {
+      sphere?.release();
+      sphere = null;
+      return false;
+    }
+    sphere ??= createGlobe(dots);
+    if (!sphere) {
+      noSphere = true;
+      return false;
+    }
+    if (!sphere.canvas.isConnected) canvas.before(sphere.canvas);
+    // The flat map under it would only take memory.
+    if (backdrop.width) backdrop.width = backdrop.height = 0;
+    const r = radius();
+    const ratio = sharpness(size.width, size.height).land;
+    const shown = { ...size, ratio, radius: r, dot: Math.max(1, r / 130), lon: view.lon, lat: view.lat };
+    // A lost context is replaced on the next frame.
+    if (!sphere.draw(shown, backdropKey === "")) {
+      sphere.release();
+      sphere = null;
+      invalidate();
+    }
+    backdropKey = "sphere";
+    return true;
+  }
 
   function drawBackdrop() {
     const ratio = sharpness(size.width, size.height).land;
     const key = [globe, size.width, size.height, ratio, view.lon.toFixed(1), view.lat.toFixed(1), zoom.toFixed(3)].join();
-    if (key !== backdropKey) {
-      backdropKey = key;
-      backdrop.width = size.width * ratio;
-      backdrop.height = size.height * ratio;
-      const target = backdrop.getContext("2d")!;
-      target.setTransform(ratio, 0, 0, ratio, 0, 0);
-      if (globe) drawGlobe(target);
-      drawLand(target);
+    if (key === backdropKey) return;
+    backdropKey = key;
+    const target = backdrop.getContext("2d")!;
+    const [wide, high] = [Math.round(size.width * ratio), Math.round(size.height * ratio)];
+    if (backdrop.width !== wide || backdrop.height !== high) {
+      backdrop.width = wide;
+      backdrop.height = high;
+    } else {
+      target.setTransform(1, 0, 0, 1, 0, 0);
+      target.clearRect(0, 0, wide, high);
     }
-    context.drawImage(backdrop, 0, 0, size.width, size.height);
+    target.setTransform(ratio, 0, 0, ratio, 0, 0);
+    if (globe) drawGlobe(target);
+    drawLand(target);
   }
 
   /** Boxes already used in this frame, so that labels do not cover each other. */
@@ -508,15 +607,68 @@ export function mountMap(root: HTMLElement) {
     glow(at, 1, 1.6);
 
     if (status === "connected" && !reducedMotion.matches) {
-      const point = at((time / 2400) % 1);
-      if (point) {
-        context.beginPath();
-        context.arc(point[0], point[1], 2.4, 0, Math.PI * 2);
-        context.fillStyle = "#effffa";
-        context.fill();
+      if (resting) {
+        if (inFront) tracks.push(Array.from({ length: LIGHT_STEPS + 1 }, (_, i) => at(i / LIGHT_STEPS)));
+      } else {
+        // The picture is changing anyway, so the light is drawn into it.
+        const t = (time / LIGHT_TIME) % 1;
+        const point = at(t);
+        if (point) {
+          lit = true;
+          context.globalAlpha = lightOpacity(t);
+          context.beginPath();
+          context.arc(point[0], point[1], LIGHT / 2, 0, Math.PI * 2);
+          context.fillStyle = "#effffa";
+          context.fill();
+        }
       }
     }
     context.restore();
+  }
+
+  // A light travelling along a link is the only thing that moves on a map at
+  // rest. Drawing it would mean a new picture thirty times a second, each one
+  // passed through three processes; as an element of the page with an
+  // animation of its own it is moved by the system's compositor instead.
+  const lights = h("div", { class: "map-lights", "aria-hidden": "true" });
+  canvas.after(lights);
+  let lightsKey = "";
+  let running: Animation[] = [];
+  /** Whether the picture being drawn is at rest, and the links whose lights the page is to move. */
+  let resting = false;
+  let tracks: (Point | null)[][] = [];
+  /** A light was drawn into the picture. */
+  let lit = false;
+
+  function showLights(paths: (Point | null)[][]) {
+    const frames = paths.flatMap((points) => {
+      let last = points.find((point) => point !== null);
+      if (!last) return [];
+      return [
+        points.map((point, i) => {
+          last = point ?? last!;
+          return {
+            transform: `translate(${last[0].toFixed(1)}px,${last[1].toFixed(1)}px)`,
+            opacity: point ? lightOpacity(i / LIGHT_STEPS) : 0,
+          };
+        }),
+      ];
+    });
+    const key = JSON.stringify(frames);
+    if (key === lightsKey) return;
+    lightsKey = key;
+    // An animation outlives its element: left alone, each would go on being
+    // worked out for every frame, for nothing.
+    for (const animation of running) animation.cancel();
+    const dots = frames.map(() => h("i"));
+    lights.replaceChildren(...dots);
+    running = dots.map((dot, i) => {
+      const animation = dot.animate(frames[i], { duration: LIGHT_TIME, iterations: Infinity });
+      // Where a light drawn at this moment would be: nothing jumps when the
+      // map comes to rest or the links are laid out anew.
+      animation.startTime = 0;
+      return animation;
+    });
   }
 
   /**
@@ -563,9 +715,13 @@ export function mountMap(root: HTMLElement) {
     node.moved = node.pulled = true;
   }
 
-  function draw(time: number) {
+  /** `atRest`: no more moves than the lights on the links, which the page then moves itself. */
+  function draw(time: number, atRest: boolean) {
     context.clearRect(0, 0, size.width, size.height);
-    drawBackdrop();
+    if (!drawSphere()) drawBackdrop();
+    resting = atRest;
+    tracks = [];
+    lit = false;
 
     const local = localCity();
     const home = project([local.lon, local.lat]);
@@ -680,54 +836,94 @@ export function mountMap(root: HTMLElement) {
       context.fill();
       label(x, y, `${local.code} 本机`, COLORS.local);
     }
+    showLights(tracks);
   }
 
-  // Set by anything that changes the picture; animations redraw regardless.
-  let dirty = true;
-  const invalidate = () => (dirty = true);
+  const terminals = document.getElementById("terminals")!;
+  // The terminal filling the window hides the map, and shows it again.
+  new MutationObserver(invalidate).observe(terminals, { attributes: true, attributeFilter: ["class"] });
   on(["hosts", "status", "active", "local", "latency"], invalidate);
-  for (const type of ["pointermove", "pointerup", "wheel", "click"]) {
+  for (const type of ["pointerup", "wheel", "click"]) {
     root.addEventListener(type, invalidate, { passive: true });
   }
-  const terminals = document.getElementById("terminals")!;
+  reducedMotion.addEventListener("change", invalidate);
+  // The turning globe and the lights on the links are there to be looked at.
+  // They stop while another app is being worked in, and so does their cost.
+  let inFront = true;
+  for (const [event, front] of [["tauri://focus", true], ["tauri://blur", false]] as const) {
+    void listen(event, () => {
+      if (inFront === front) return;
+      inFront = front;
+      invalidate();
+    });
+  }
+  // While the window is out of sight the system may take back what the
+  // canvases hold, and nothing here draws again by itself.
+  const redraw = () => {
+    backdropKey = "";
+    invalidate();
+  };
+  document.addEventListener("visibilitychange", () => document.hidden || redraw());
+  for (const each of [canvas, backdrop]) each.addEventListener("contextrestored", redraw);
 
   let lastFrame = 0;
+  /** The last picture was drawn at rest. */
+  let rested = false;
   function frame(time: number) {
-    requestAnimationFrame(frame);
+    waiting = null;
     if (!size.width || !size.height) return;
     // Nothing to draw behind a terminal that fills the window.
-    if (terminals.classList.contains("expanded") && !root.classList.contains("expanded")) return;
-
-    const turning = goal !== null || drag !== null;
-    const linked = store.hosts.some((host) => {
-      const { status } = hostState(host.id);
-      return status === "connected" || status === "connecting";
-    });
-    const locking = time - lockStarted < 800;
-    const moving = !reducedMotion.matches && (linked || store.transfer !== null);
-    if (!dirty && !turning && !moving && !locking) return;
-    // Full rate while something travels or turns, half rate for idle pulses.
-    const interval = turning || store.transfer ? 15 : 32;
-    if (time - lastFrame < interval) return;
-    const elapsed = Math.min(100, time - lastFrame);
-    lastFrame = time;
-    dirty = false;
-
-    if (goal) {
-      // The same speed whatever the frame rate.
-      const ease = reducedMotion.matches ? 1 : 1 - 0.91 ** (elapsed / 33);
-      view.lon = wrap(view.lon + wrap(goal.lon - view.lon) * ease);
-      view.lat += (goal.lat - view.lat) * ease;
-      if (Math.abs(wrap(goal.lon - view.lon)) < 0.1 && Math.abs(goal.lat - view.lat) < 0.1) {
-        view.lon = goal.lon;
-        view.lat = goal.lat;
-        goal = null;
-        dirty = true;
-      }
+    if (terminals.classList.contains("expanded") && !root.classList.contains("expanded")) {
+      showLights([]);
+      rested = false;
+      return;
     }
-    draw(time);
+
+    const still = reducedMotion.matches;
+    const turning = goal !== null || drag !== null;
+    const drifts = globe && inFront && !turning && !pointed && !store.transfer && !still;
+    const spinning = drifts && time >= restUntil;
+    const marching = !still && store.hosts.some((host) => hostState(host.id).status === "connecting");
+    const locking = time - lockStarted < 800;
+    const busy = turning || locking || store.transfer !== null;
+    const atRest = !busy && !spinning;
+
+    if (dirty || busy || marching || spinning || atRest !== rested) {
+      // Not the whole of a pause: the globe would leap on turning again.
+      const elapsed = Math.min(250, time - lastFrame);
+      lastFrame = time;
+      dirty = false;
+
+      // Eastwards, as the Earth turns.
+      if (spinning) view.lon = wrap(view.lon - (SPIN * elapsed) / 1000);
+
+      if (goal) {
+        // The same speed whatever the frame rate.
+        const ease = still ? 1 : 1 - 0.91 ** (elapsed / 33);
+        view.lon = wrap(view.lon + wrap(goal.lon - view.lon) * ease);
+        view.lat += (goal.lat - view.lat) * ease;
+        if (Math.abs(wrap(goal.lon - view.lon)) < 0.1 && Math.abs(goal.lat - view.lat) < 0.1) {
+          view.lon = goal.lon;
+          view.lat = goal.lat;
+          goal = null;
+          dirty = true;
+          rest();
+        }
+      }
+      draw(time, atRest);
+      rested = atRest;
+    }
+
+    // The next frame is asked for when it is due and not sixty times a second:
+    // every request wakes the app as well as the page. With nothing moving,
+    // none is asked for until something changes.
+    if (busy || dirty) next();
+    else if (marching) next(MARCH_FRAME);
+    // On a small globe the surface moves slowly, and fewer frames show as much,
+    // unless a light is travelling over it.
+    else if (spinning) next(Math.max(50, Math.min(lit ? 50 : 160, (1000 * SPIN_STEP) / (radius() * SPIN * RAD))));
+    else if (drifts) next(restUntil - time);
   }
   expand(true);
   focusActive();
-  requestAnimationFrame(frame);
 }

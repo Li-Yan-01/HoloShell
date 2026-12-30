@@ -1,6 +1,6 @@
 // CPU, memory, network, disk and process panels, and the polling behind them.
 
-import { api, type Snapshot } from "../api";
+import { api, type Process, type Snapshot } from "../api";
 import { formatBytes, h, panelHeader, type IconName } from "../dom";
 import { HISTORY, connectedHosts, emit, hostById, hostState, log, on, setStatus, store } from "../store";
 
@@ -74,58 +74,83 @@ export function mountMonitor(stats: HTMLElement, processes: HTMLElement) {
     ),
   );
 
+  const down = h("span", { class: "rx", title: "下行" });
+  const up = h("span", { class: "tx", title: "上行" });
+  network.value.append(down, up);
+
+  /** Sets a text only where it differs, so that nothing else is laid out or painted again. */
+  const write = (element: HTMLElement, text: string) => {
+    if (element.textContent !== text) element.textContent = text;
+  };
+
+  // The rows stay and take new texts: the list is replaced every two seconds.
+  const lines: HTMLTableCellElement[][] = [];
+  function list(found: Process[]) {
+    while (lines.length > found.length) lines.pop()![0].parentElement!.remove();
+    found.forEach((process, i) => {
+      if (!lines[i]) {
+        lines[i] = ["muted", "", "muted", "accent", ""].map((name) => h("td", { class: name }));
+        rows.append(h("tr", {}, ...lines[i]));
+      }
+      const [pid, command, user, cpuShare, memoryUsed] = lines[i];
+      write(pid, String(process.pid));
+      write(command, process.command);
+      if (command.title !== process.command) command.title = process.command;
+      write(user, process.user);
+      write(cpuShare, `${process.cpu.toFixed(1)}%`);
+      write(memoryUsed, formatBytes(process.memory));
+    });
+  }
+
+  // Under a map or terminal that fills the window nothing here can be seen.
+  const covers = ["map", "terminals"].map((id) => document.getElementById(id)!);
+  const covered = () => covers.some((panel) => panel.classList.contains("expanded"));
+  let stale = false;
+  for (const panel of covers) {
+    new MutationObserver(() => stale && render()).observe(panel, { attributes: true, attributeFilter: ["class"] });
+  }
+
   const percent = (value: number | null | undefined) => (value == null ? "—" : `${value.toFixed(1)}%`);
   const meter = (bar: HTMLElement, value: number) => {
-    (bar.firstChild as HTMLElement).style.width = `${value}%`;
+    const width = `${value}%`;
+    const fill = bar.firstChild as HTMLElement;
+    if (fill.style.width !== width) fill.style.width = width;
   };
 
   function render() {
+    stale = covered();
+    if (stale) return;
     const host = hostById(store.activeId);
     const state = host ? hostState(host.id) : undefined;
     const snapshot: Snapshot | undefined = state?.snapshot?.supported ? state.snapshot : undefined;
 
-    cpu.value.textContent = percent(snapshot?.cpuPercent);
+    write(cpu.value, percent(snapshot?.cpuPercent));
     const memoryPercent = snapshot?.memoryTotal ? (snapshot.memoryUsed / snapshot.memoryTotal) * 100 : null;
-    memory.value.textContent = percent(memoryPercent);
+    write(memory.value, percent(memoryPercent));
     meter(memoryBar, memoryPercent ?? 0);
-    memory.detail.textContent = snapshot
-      ? `${formatBytes(snapshot.memoryUsed)} / ${formatBytes(snapshot.memoryTotal)}`
-      : "";
+    write(memory.detail, snapshot ? `${formatBytes(snapshot.memoryUsed)} / ${formatBytes(snapshot.memoryTotal)}` : "");
     const rate = (value: number | null | undefined) => (value == null ? "—" : `${formatBytes(value)}/s`);
-    network.value.replaceChildren(
-      h("span", { class: "rx", title: "下行" }, `↓ ${rate(snapshot?.rxRate)}`),
-      h("span", { class: "tx", title: "上行" }, `↑ ${rate(snapshot?.txRate)}`),
-    );
-    disk.value.textContent = percent(snapshot?.diskPercent);
+    write(down, `↓ ${rate(snapshot?.rxRate)}`);
+    write(up, `↑ ${rate(snapshot?.txRate)}`);
+    write(disk.value, percent(snapshot?.diskPercent));
     meter(diskBar, snapshot?.diskPercent ?? 0);
-    disk.detail.textContent = snapshot
-      ? `${formatBytes(snapshot.diskUsed)} / ${formatBytes(snapshot.diskTotal)}`
-      : "";
+    write(disk.detail, snapshot ? `${formatBytes(snapshot.diskUsed)} / ${formatBytes(snapshot.diskTotal)}` : "");
     cpuChart.update([state?.cpu ?? []], 100);
     netChart.update([state?.rx ?? [], state?.tx ?? []], Math.max(1024, ...(state?.rx ?? []), ...(state?.tx ?? [])));
 
-    os.textContent = !host
-      ? "未选择主机"
-      : state?.status !== "connected"
-        ? `${host.name} 未连接`
-        : !state.snapshot
-          ? "正在采集…"
-          : state.snapshot.supported
-            ? state.snapshot.os
-            : `${state.snapshot.os}：监控目前仅支持 Linux`;
-    rows.replaceChildren(
-      ...(snapshot?.processes ?? []).map((process) =>
-        h(
-          "tr",
-          {},
-          h("td", { class: "muted" }, process.pid),
-          h("td", { title: process.command }, process.command),
-          h("td", { class: "muted" }, process.user),
-          h("td", { class: "accent" }, `${process.cpu.toFixed(1)}%`),
-          h("td", {}, formatBytes(process.memory)),
-        ),
-      ),
+    write(
+      os,
+      !host
+        ? "未选择主机"
+        : state?.status !== "connected"
+          ? `${host.name} 未连接`
+          : !state.snapshot
+            ? "正在采集…"
+            : state.snapshot.supported
+              ? state.snapshot.os
+              : `${state.snapshot.os}：监控目前仅支持 Linux`,
     );
+    list(snapshot?.processes ?? []);
   }
 
   const busy = new Set<string>();
