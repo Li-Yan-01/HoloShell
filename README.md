@@ -8,10 +8,6 @@
 
 ![工作台：地图、监控、主机列表、文件管理器和终端](docs/screenshots/workbench.png)
 
-| 3D 地球 | 平面地图 |
-| --- | --- |
-| ![放大的 3D 地球，连线指向已连接的服务器](docs/screenshots/globe.png) | ![放大的平面世界地图，连线指向已连接的服务器](docs/screenshots/map.png) |
-
 ![编辑器：带行号和语法着色的远程文件](docs/screenshots/editor.png)
 
 截图里的服务器、地址和数据都是演示用的虚构内容。
