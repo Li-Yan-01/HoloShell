@@ -16,6 +16,11 @@
 
 截图里的服务器、地址和数据都是演示用的虚构内容。
 
+## 下载
+
+安装包在 [Releases](https://github.com/Li-Yan-01/HoloShell/releases) 页面，有 macOS（Apple Silicon、Intel）
+和 Windows（x64、ARM64）四种。它们都没有签名，第一次打开的方法见各版本的说明。
+
 ## 功能
 
 - **主机管理**：密码、私钥文件、ssh-agent 三种认证方式
@@ -73,7 +78,23 @@ npm run tauri build
 | Windows（x64、ARM64） | 能打出安装包，尚未实际运行 |
 | Linux | 能编译，单元测试和端到端测试通过；界面尚未实际运行，暂不提供安装包 |
 
-安装包由 `.github/workflows/installers.yml` 手动触发构建，都没有签名。
+## 发布
+
+安装包由 `.github/workflows/installers.yml` 构建，都没有签名。推送版本标签时，它构建四种安装包并发布到
+Releases；在 Actions 页面手动运行时只构建，安装包挂在那次运行下面。
+
+发布一个版本：先把 `src-tauri/tauri.conf.json`、`package.json` 和 `Cargo.toml` 里的版本号改成一致并提交，
+再打标签推送。标签必须是 `v` 加版本号，否则不会构建。
+
+```bash
+git tag v0.1.0
+```
+
+```bash
+git push origin v0.1.0
+```
+
+带连字符的标签（如 `v0.2.0-beta.1`）发布为预发布版本。发布说明的开头来自 `.github/release-notes.md`。
 
 ## 测试
 

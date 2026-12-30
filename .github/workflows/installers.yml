@@ -1,25 +1,50 @@
-# Builds the Windows and macOS installers. Started by hand from the Actions
-# page ("Run workflow") or with `gh workflow run installers.yml`; the
-# installers are then attached to the run as artifacts.
+# Builds the Windows and macOS installers.
+#
+# Pushing a version tag (`v0.1.0`) builds them and publishes them as the release
+# of that name. Started by hand, from the Actions page ("Run workflow") or with
+# `gh workflow run installers.yml`, it only builds: the installers are then
+# attached to the run as artifacts.
 #
 # They are not signed: Windows shows a SmartScreen warning before running them,
 # and macOS refuses a downloaded copy until it is allowed under Privacy &
 # Security in System Settings (or `xattr -dr com.apple.quarantine HoloShell.app`
 # is run on it).
 #
-# In a private repository a minute on a macOS machine counts as ten, and on a
-# Windows machine as two.
+# A public repository is not charged for these machines. In a private one a
+# minute on a macOS machine counts as ten, and on a Windows machine as two.
 name: Installers
 
 on:
   workflow_dispatch:
+  push:
+    tags: ["v*"]
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: One version everywhere
+        run: |
+          version="$(jq -r .version src-tauri/tauri.conf.json)"
+          echo "version $version"
+          [ "$(jq -r .version package.json)" = "$version" ] ||
+            { echo "::error::package.json is not at version $version"; exit 1; }
+          [ "$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" = "$version" ] ||
+            { echo "::error::Cargo.toml is not at version $version"; exit 1; }
+          # The installers are named after this version, so a tag that says
+          # otherwise would publish files under another name than its own.
+          [ "$GITHUB_REF_TYPE" != tag ] || [ "$GITHUB_REF_NAME" = "v$version" ] ||
+            { echo "::error::Tag $GITHUB_REF_NAME is not v$version"; exit 1; }
+
   build:
     name: ${{ matrix.name }}
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -77,3 +102,33 @@ jobs:
             target/**/release/bundle/nsis/*.exe
             target/**/release/bundle/msi/*.msi
             target/**/release/bundle/dmg/*.dmg
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir release
+          find artifacts -type f \( -name '*.dmg' -o -name '*.exe' -o -name '*.msi' \) -exec mv {} release/ \;
+          (cd release && sha256sum * > SHA256SUMS.txt)
+          # A tag such as v0.2.0-beta.1 is published as a pre-release.
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind= ;; esac
+          # Run again, the job adds to the release it made the first time.
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag $kind \
+              --title "HoloShell ${GITHUB_REF_NAME#v}" \
+              --notes-file .github/release-notes.md --generate-notes
+          gh release upload "$GITHUB_REF_NAME" release/* --clobber
