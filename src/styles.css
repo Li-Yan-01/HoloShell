@@ -398,6 +398,27 @@ select {
   touch-action: none;
 }
 
+.map-marks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Each is moved, never painted again: a layer of its own. */
+.map-marks > * {
+  position: absolute;
+  inset: 0 auto auto 0;
+  will-change: transform;
+}
+
+.map-marks .leader {
+  width: 1px;
+  height: 1px;
+  background: rgba(123, 143, 153, 0.45);
+  transform-origin: 0 50%;
+}
+
 .map-lights {
   position: absolute;
   inset: 0;

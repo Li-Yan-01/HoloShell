@@ -302,7 +302,8 @@ export function mountMap(root: HTMLElement) {
     { passive: false },
   );
 
-  new ResizeObserver(() => {
+  /** Sizes the canvas for the room it has and the screen it is on. */
+  function fit() {
     const { clientWidth: width, clientHeight: height } = canvas.parentElement!;
     const ratio = sharpness(width, height).map;
     size = { width, height };
@@ -310,7 +311,20 @@ export function mountMap(root: HTMLElement) {
     canvas.height = height * ratio;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     invalidate();
-  }).observe(canvas.parentElement!);
+  }
+  new ResizeObserver(fit).observe(canvas.parentElement!);
+  // Another screen may have other pixels: the window can be dragged across.
+  (function watch() {
+    const same = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+    same.addEventListener(
+      "change",
+      () => {
+        fit();
+        watch();
+      },
+      { once: true },
+    );
+  })();
 
   // Leaves room for the dashed outer ring.
   const radius = () => Math.min(size.width, size.height) * 0.4 * zoom;
@@ -462,9 +476,19 @@ export function mountMap(root: HTMLElement) {
   /** Boxes already used in this frame, so that labels do not cover each other. */
   let boxes: Box[] = [];
 
+  /** Widths of label texts: measuring is not free, and the same few come every frame. */
+  const widths = new Map<string, number>();
+  const FONT = "600 10px ui-monospace, Menlo, monospace";
+
   function label(x: number, y: number, text: string, color: string): Box {
-    context.font = "600 10px ui-monospace, Menlo, monospace";
-    const width = context.measureText(text).width + 10;
+    let width = widths.get(text);
+    if (width === undefined) {
+      context.font = FONT;
+      width = context.measureText(text).width + 10;
+      if (widths.size > 500) widths.clear();
+      widths.set(text, width);
+    }
+    const wide = width;
     const height = 17;
     const positions = [
       [x + 9, y - 9],
@@ -474,9 +498,9 @@ export function mountMap(root: HTMLElement) {
       [x + 9, y + 10],
       [x - 9 - width, y - 10 - height],
     ].map(([left, top]) => ({
-      left: Math.max(2, Math.min(left, size.width - width - 2)),
+      left: Math.max(2, Math.min(left, size.width - wide - 2)),
       top: Math.max(2, Math.min(top, size.height - height - 2)),
-      width,
+      width: wide,
     }));
     const box =
       positions.find((p) =>
@@ -486,15 +510,90 @@ export function mountMap(root: HTMLElement) {
         ),
       ) ?? positions[0];
     boxes.push(box);
-    context.fillStyle = "rgba(8,16,20,.9)";
-    context.fillRect(box.left, box.top, width, height);
-    context.strokeStyle = color;
-    context.lineWidth = 0.7;
-    context.strokeRect(box.left, box.top, width, height);
-    context.fillStyle = color;
-    context.textBaseline = "middle";
-    context.fillText(text, box.left + 5, box.top + height / 2);
+    // A pixel around it for the outline, which lies half outside.
+    mark(`label ${color} ${text}`, 2, box.left - 1, box.top - 1, wide + 2, height + 2, (c) => {
+      c.fillStyle = "rgba(8,16,20,.9)";
+      c.fillRect(1, 1, wide, height);
+      c.strokeStyle = color;
+      c.lineWidth = 0.7;
+      c.strokeRect(1, 1, wide, height);
+      c.font = FONT;
+      c.fillStyle = color;
+      c.textBaseline = "middle";
+      c.fillText(text, 6, 1 + height / 2);
+    });
     return box;
+  }
+
+  // Hosts, their labels and this computer are small pictures of their own on
+  // top of the canvas. Turning the map only moves them, where drawing them
+  // into the canvas would send all of it to the screen again on every frame.
+  const marks = h("div", { class: "map-marks", "aria-hidden": "true" });
+  canvas.after(marks);
+  type Mark = { element: HTMLElement; at: string };
+  /** The pictures now on the map by what they show, and those of the frame before. */
+  let shown = new Map<string, Mark[]>();
+  let before = new Map<string, Mark[]>();
+  const pixels = () => window.devicePixelRatio || 1;
+  /** On the grid of the screen, so that pictures stay sharp and keep their distances. */
+  const snap = (value: number) => Math.round(value * pixels()) / pixels();
+
+  /** Puts a picture at a place, taking one of the frame before that shows the same. */
+  function put(key: string, at: string, make: () => HTMLElement) {
+    const mark = before.get(key)?.pop() ?? { element: marks.appendChild(make()), at: "" };
+    if (mark.at !== at) {
+      mark.element.style.transform = at;
+      mark.at = at;
+    }
+    const alike = shown.get(key);
+    if (alike) alike.push(mark);
+    else shown.set(key, [mark]);
+  }
+
+  /** A picture `width` by `height` with its corner at a point; `paint` draws it once. */
+  function mark(
+    key: string,
+    level: number,
+    left: number,
+    top: number,
+    width: number,
+    height: number,
+    paint: (c: CanvasRenderingContext2D) => void,
+  ) {
+    const ratio = pixels();
+    // One made for another screen would be blurred on this one.
+    put(`${ratio} ${key}`, `translate(${snap(left)}px,${snap(top)}px)`, () => {
+      const picture = h("canvas", { width: Math.ceil(width * ratio), height: Math.ceil(height * ratio) });
+      picture.style.width = `${Math.ceil(width * ratio) / ratio}px`;
+      picture.style.height = `${Math.ceil(height * ratio) / ratio}px`;
+      picture.style.zIndex = String(level);
+      const c = picture.getContext("2d")!;
+      c.scale(ratio, ratio);
+      paint(c);
+      return picture;
+    });
+  }
+
+  /** A faint line from where a host really is to where it is shown. */
+  function leader([x, y]: Point, [toX, toY]: Point) {
+    const angle = Math.atan2(toY - y, toX - x);
+    const at = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${angle.toFixed(3)}rad) scaleX(${Math.hypot(toX - x, toY - y).toFixed(1)})`;
+    put("leader", at, () => h("i", { class: "leader" }));
+  }
+
+  /** Starts a frame's pictures; `settle` then takes away those no longer shown. */
+  function unsettle() {
+    before = shown;
+    shown = new Map();
+  }
+  function settle() {
+    for (const left of before.values()) for (const { element } of left) element.remove();
+    before = new Map();
+  }
+  /** All of them anew, as after the window was out of sight. */
+  function forget() {
+    unsettle();
+    settle();
   }
 
   type Point = [number, number];
@@ -596,6 +695,7 @@ export function mountMap(root: HTMLElement) {
   }
 
   function drawLink(at: Path, hostId: string, time: number) {
+    inked = true;
     if (store.transfer?.hostId === hostId) return drawTransfer(at, store.transfer, time);
     const status = hostState(hostId).status;
     const color = status === "connecting" ? COLORS.connecting : COLORS.accent;
@@ -716,12 +816,18 @@ export function mountMap(root: HTMLElement) {
   }
 
   /** `atRest`: no more moves than the lights on the links, which the page then moves itself. */
+  /** The canvas holds something: links, or a host being pointed out. */
+  let inked = false;
+
   function draw(time: number, atRest: boolean) {
-    context.clearRect(0, 0, size.width, size.height);
+    // Left alone when empty: a canvas that was touched goes to the screen again.
+    if (inked) context.clearRect(0, 0, size.width, size.height);
+    inked = false;
     if (!drawSphere()) drawBackdrop();
     resting = atRest;
     tracks = [];
     lit = false;
+    unsettle();
 
     const local = localCity();
     const home = project([local.lon, local.lat]);
@@ -745,13 +851,7 @@ export function mountMap(root: HTMLElement) {
       if (pulled && home) {
         if (linked) drawLink(screenLink(home, spot, 28), host.id, time);
       } else if (moved) {
-        // A faint leader back to where the host really is.
-        context.beginPath();
-        context.moveTo(...anchor);
-        context.lineTo(...spot);
-        context.strokeStyle = "rgba(123,143,153,.45)";
-        context.lineWidth = 1;
-        context.stroke();
+        leader(anchor, spot);
         if (linked && home) drawLink(screenLink(home, spot, 10), host.id, time);
       } else if (linked) {
         drawLink(geoLink(local, host.location), host.id, time);
@@ -771,7 +871,7 @@ export function mountMap(root: HTMLElement) {
     if (home) boxes.push({ left: home[0] - 8, top: home[1] - 8, width: 16 });
 
     for (const { host, spot, pulled } of placed) {
-      const [x, y] = spot;
+      const [x, y] = spot.map(snap);
       const { status, latencyMs } = hostState(host.id);
       const moving = transfer?.hostId === host.id ? transfer : null;
       const color = moving
@@ -781,6 +881,7 @@ export function mountMap(root: HTMLElement) {
         : status === "connected" ? COLORS.accent : status === "connecting" ? COLORS.connecting : status === "failed" ? COLORS.failed : COLORS.idle;
       if (moving && !moving.done) {
         const beat = reducedMotion.matches ? 0.5 : (time / 900) % 1;
+        inked = true;
         context.save();
         context.globalAlpha = 0.7 * (1 - beat);
         context.beginPath();
@@ -790,15 +891,17 @@ export function mountMap(root: HTMLElement) {
         context.stroke();
         context.restore();
       }
-      context.beginPath();
-      context.arc(x, y, 3.5, 0, Math.PI * 2);
-      context.fillStyle = color;
-      context.fill();
-      context.beginPath();
-      context.arc(x, y, 7, 0, Math.PI * 2);
-      context.strokeStyle = color;
-      context.lineWidth = 1;
-      context.stroke();
+      mark(`host ${color}`, 1, x - 8, y - 8, 16, 16, (c) => {
+        c.beginPath();
+        c.arc(8, 8, 3.5, 0, Math.PI * 2);
+        c.fillStyle = color;
+        c.fill();
+        c.beginPath();
+        c.arc(8, 8, 7, 0, Math.PI * 2);
+        c.strokeStyle = color;
+        c.lineWidth = 1;
+        c.stroke();
+      });
       const marker: (typeof markers)[number] = { x, y, hostId: host.id };
       markers.push(marker);
       // A drawn-out node is no longer where its city code would put it.
@@ -811,31 +914,41 @@ export function mountMap(root: HTMLElement) {
       if (host.id === store.activeId && !moving) {
         // "Target lock": a frame that closes in on the selected host.
         const progress = reducedMotion.matches ? 1 : Math.min(1, (time - lockStarted) / 700);
-        const half = 9 + 40 * (1 - progress) ** 3;
-        context.strokeStyle = color;
-        context.lineWidth = 1.4;
-        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-          context.beginPath();
-          context.moveTo(x + sx * half, y + sy * (half - 5));
-          context.lineTo(x + sx * half, y + sy * half);
-          context.lineTo(x + sx * (half - 5), y + sy * half);
-          context.stroke();
+        const frame = (c: CanvasRenderingContext2D, x: number, y: number, half: number) => {
+          c.strokeStyle = color;
+          c.lineWidth = 1.4;
+          for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+            c.beginPath();
+            c.moveTo(x + sx * half, y + sy * (half - 5));
+            c.lineTo(x + sx * half, y + sy * half);
+            c.lineTo(x + sx * (half - 5), y + sy * half);
+            c.stroke();
+          }
+        };
+        if (progress < 1) {
+          inked = true;
+          frame(context, x, y, 9 + 40 * (1 - progress) ** 3);
+        } else {
+          mark(`lock ${color}`, 1, x - 12, y - 12, 24, 24, (c) => frame(c, 12, 12, 9));
         }
       }
     }
 
     if (home) {
-      const [x, y] = home;
-      context.beginPath();
-      context.moveTo(x, y - 6);
-      context.lineTo(x + 6, y);
-      context.lineTo(x, y + 6);
-      context.lineTo(x - 6, y);
-      context.closePath();
-      context.fillStyle = COLORS.local;
-      context.fill();
+      const [x, y] = home.map(snap);
+      mark("home", 3, x - 7, y - 7, 14, 14, (c) => {
+        c.beginPath();
+        c.moveTo(7, 1);
+        c.lineTo(13, 7);
+        c.lineTo(7, 13);
+        c.lineTo(1, 7);
+        c.closePath();
+        c.fillStyle = COLORS.local;
+        c.fill();
+      });
       label(x, y, `${local.code} 本机`, COLORS.local);
     }
+    settle();
     showLights(tracks);
   }
 
@@ -861,6 +974,8 @@ export function mountMap(root: HTMLElement) {
   // canvases hold, and nothing here draws again by itself.
   const redraw = () => {
     backdropKey = "";
+    inked = true;
+    forget();
     invalidate();
   };
   document.addEventListener("visibilitychange", () => document.hidden || redraw());
@@ -921,7 +1036,7 @@ export function mountMap(root: HTMLElement) {
     else if (marching) next(MARCH_FRAME);
     // On a small globe the surface moves slowly, and fewer frames show as much,
     // unless a light is travelling over it.
-    else if (spinning) next(Math.max(50, Math.min(lit ? 50 : 160, (1000 * SPIN_STEP) / (radius() * SPIN * RAD))));
+    else if (spinning) next(Math.max(50, Math.min(lit ? 80 : 160, (1000 * SPIN_STEP) / (radius() * SPIN * RAD))));
     else if (drifts) next(restUntil - time);
   }
   expand(true);

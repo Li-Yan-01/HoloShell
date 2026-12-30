@@ -140,7 +140,13 @@ export function createGlobe(land: readonly { lon: number; lat: number }[]): Glob
   );
   const grid = upload(segments);
 
-  const uniform = (of: WebGLProgram, name: string) => gl.getUniformLocation(of, name);
+  // Looked up once: each lookup is a question to another process and a wait for its answer.
+  const places = new Map<string, WebGLUniformLocation | null>();
+  const uniform = (of: WebGLProgram, name: string) => {
+    const key = `${of === turned ? "turned" : "sphere"} ${name}`;
+    if (!places.has(key)) places.set(key, gl.getUniformLocation(of, name));
+    return places.get(key)!;
+  };
   const at = gl.getAttribLocation(turned, "at");
   const corner = gl.getAttribLocation(sphere, "corner");
   // Colours carry their opacity already, as the canvas expects.
@@ -149,6 +155,7 @@ export function createGlobe(land: readonly { lon: number; lat: number }[]): Glob
   const accent = (opacity: number) => [0.431 * opacity, 0.906 * opacity, 0.718 * opacity, opacity] as const;
 
   let drawn = "";
+  let placed = "";
 
   return {
     canvas,
@@ -159,16 +166,25 @@ export function createGlobe(land: readonly { lon: number; lat: number }[]): Glob
       if (key === drawn && !again) return true;
       drawn = key;
 
+      // No larger than the globe with its ring, or than the map: every frame
+      // sends the whole canvas to the screen.
+      const reach = radius * 1.12 + 6;
+      const left = Math.max(0, Math.floor(width / 2 - reach));
+      const top = Math.max(0, Math.floor(height / 2 - reach));
+      const [centreX, centreY] = [width / 2 - left, height / 2 - top];
+      [width, height] = [Math.min(width, Math.ceil(width / 2 + reach)) - left, Math.min(height, Math.ceil(height / 2 + reach)) - top];
       const [wide, high] = [Math.round(width * ratio), Math.round(height * ratio)];
       if (canvas.width !== wide || canvas.height !== high) {
         canvas.width = wide;
         canvas.height = high;
       }
+      const place = `inset: ${top}px auto auto ${left}px; width: ${width}px; height: ${height}px`;
+      if (place !== placed) canvas.style.cssText = placed = place;
       gl.viewport(0, 0, wide, high);
       gl.clear(gl.COLOR_BUFFER_BIT);
 
       gl.useProgram(sphere);
-      gl.uniform2f(uniform(sphere, "centre"), width / 2, height / 2);
+      gl.uniform2f(uniform(sphere, "centre"), centreX, centreY);
       gl.uniform1f(uniform(sphere, "radius"), radius);
       gl.uniform1f(uniform(sphere, "ratio"), ratio);
       gl.uniform1f(uniform(sphere, "height"), high);
@@ -192,7 +208,7 @@ export function createGlobe(land: readonly { lon: number; lat: number }[]): Glob
         Math.cos(phi) * Math.sin(lambda),
         Math.sin(phi),
       );
-      gl.uniform2f(uniform(turned, "centre"), width / 2, height / 2);
+      gl.uniform2f(uniform(turned, "centre"), centreX, centreY);
       gl.uniform2f(uniform(turned, "size"), width, height);
       gl.uniform1f(uniform(turned, "radius"), radius);
       gl.uniform1f(uniform(turned, "side"), Math.max(1, dot * ratio));
