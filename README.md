@@ -6,6 +6,16 @@
 开源的 SSH 终端工作台。核心用 Rust 编写（[russh](https://github.com/Eugeny/russh)），
 界面基于 [Tauri 2](https://tauri.app)、TypeScript 和 [xterm.js](https://xtermjs.org)。
 
+![工作台：地图、监控、主机列表、文件管理器和终端](docs/screenshots/workbench.png)
+
+| 3D 地球 | 平面地图 |
+| --- | --- |
+| ![放大的 3D 地球，连线指向已连接的服务器](docs/screenshots/globe.png) | ![放大的平面世界地图，连线指向已连接的服务器](docs/screenshots/map.png) |
+
+![编辑器：带行号和语法着色的远程文件](docs/screenshots/editor.png)
+
+截图里的服务器、地址和数据都是演示用的虚构内容。
+
 ## 功能
 
 - **主机管理**：密码、私钥文件、ssh-agent 三种认证方式
