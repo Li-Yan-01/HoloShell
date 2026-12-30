@@ -183,31 +183,34 @@ select {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(340px, 31%) minmax(0, 1.15fr) minmax(0, 1.25fr) minmax(0, 0.8fr);
-  grid-template-rows: minmax(0, 45fr) minmax(0, 55fr);
+  /* The terminal in the middle takes what the two side columns leave. */
+  grid-template-columns: clamp(220px, 17%, 264px) minmax(0, 1fr) clamp(280px, 24%, 360px);
   gap: 8px;
   padding: 8px;
 }
 
-#left {
-  grid-row: 1 / 3;
-  display: grid;
-  grid-template-rows: minmax(0, 30fr) auto minmax(0, 30fr);
+.column {
+  display: flex;
+  flex-direction: column;
   gap: 8px;
+  min-width: 0;
   min-height: 0;
 }
 
-#hosts {
-  grid-area: 1 / 2;
-}
+#hosts,
+#terminals,
 #files {
-  grid-area: 1 / 3;
+  flex: 1;
 }
-#activity {
-  grid-area: 1 / 4;
+
+#map {
+  flex: none;
+  height: clamp(250px, 38%, 330px);
 }
-#terminals {
-  grid-area: 2 / 2 / 3 / 5;
+
+#processes {
+  flex: none;
+  height: clamp(200px, 38%, 320px);
 }
 
 .panel {
@@ -229,6 +232,7 @@ select {
   position: absolute;
   inset: 8px;
   z-index: 5;
+  height: auto;
 }
 
 /* The whole window below the title bar, which holds the window buttons.
@@ -352,6 +356,7 @@ select {
 }
 
 #statusbar {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 16px;
@@ -370,15 +375,47 @@ select {
   letter-spacing: 0.04em;
 }
 
-#statusbar button {
+#statusbar > button {
   background: none;
   border: 0;
-  color: var(--local);
   cursor: pointer;
+}
+
+#statusbar .place {
+  color: var(--local);
 }
 
 .spacer {
   flex: 1;
+}
+
+/* The latest line of the link activity; the rest opens above it. */
+#statusbar .ticker {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+#statusbar .ticker:hover {
+  color: var(--text);
+}
+
+.log-popup {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  width: min(460px, calc(100% - 24px));
+  height: 300px;
+  transform: translateX(-50%);
+  border-color: var(--line-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  color: var(--text);
 }
 
 /* ---- map ---- */
@@ -452,6 +489,39 @@ select {
   border-color: var(--line);
 }
 
+/* The small panel is for looking at: the zoom buttons and the key to the
+   colours come with the large map. */
+#map:not(.expanded) .map-controls,
+#map:not(.expanded) .legend,
+#map.expanded .map-links {
+  display: none;
+}
+
+.map-links {
+  flex: none;
+  padding: 5px 10px 6px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.map-links div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.map-links div span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-links .active span:first-child {
+  color: var(--text);
+}
+
 .legend {
   position: absolute;
   left: 8px;
@@ -481,45 +551,80 @@ select {
 
 /* ---- monitor ---- */
 
+/* One row of figures above the terminal. The network cell is the widest: it
+   names two rates. */
 #stats {
+  flex: none;
+  container-type: inline-size;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1fr) minmax(0, 0.9fr);
+  height: 64px;
 }
 
-.stat .panel-header {
-  height: 28px;
-}
-
-.stat-body {
+.stat {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 4px;
-  height: 80px;
-  padding: 6px 10px 8px;
+  min-width: 0;
+  padding: 8px 10px 9px;
+  border-left: 1px solid var(--line);
+}
+
+.stat:first-child {
+  border-left: 0;
+}
+
+.stat-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.stat-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 22px;
 }
 
 .stat-value {
-  display: flex;
-  justify-content: space-between;
-  font-size: 22px;
+  flex: none;
+  font-size: 17px;
   font-weight: 600;
   color: var(--accent);
   white-space: nowrap;
 }
 
-.stat-value .rx,
-.stat-value .tx {
-  font-size: 12px;
+.stat-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 10px;
 }
 
-.stat-value .rx {
+.stat-detail .rx,
+.stat-detail .tx {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.stat-detail .rx {
+  margin-right: 10px;
   color: var(--blue);
 }
 
-.stat-detail {
-  font-size: 10px;
+/* In a narrow window the figures stay and what explains them goes; the two
+   arrows say "network" without the word. */
+@container (max-width: 700px) {
+  .stat:not(.rates) .stat-detail,
+  .stat.rates .stat-head > span:first-child {
+    display: none;
+  }
 }
 
 .spark polyline {
@@ -529,12 +634,14 @@ select {
 }
 
 .spark {
-  width: 100%;
   flex: 1;
-  min-height: 0;
+  min-width: 0;
+  height: 100%;
 }
 
 .meter {
+  flex: 1;
+  min-width: 0;
   height: 8px;
   background: repeating-linear-gradient(90deg, var(--line) 0 4px, transparent 4px 6px);
 }
@@ -582,17 +689,30 @@ td {
   white-space: nowrap;
 }
 
+/* The numbers keep their width; the command takes what is left. */
 th:nth-child(1) {
-  width: 17%;
+  width: 46px;
 }
 th:nth-child(3) {
-  width: 17%;
+  width: 58px;
 }
 th:nth-child(4) {
-  width: 16%;
+  width: 50px;
 }
 th:nth-child(5) {
-  width: 21%;
+  width: 70px;
+}
+
+#processes {
+  container-type: inline-size;
+}
+
+/* Too narrow for all five: the user gives way to the command. */
+@container (max-width: 320px) {
+  #processes th:nth-child(3),
+  #processes td:nth-child(3) {
+    display: none;
+  }
 }
 
 /* ---- hosts ---- */

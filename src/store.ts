@@ -11,6 +11,8 @@ export interface HostState {
   latencyMs?: number;
   /** Recent round trips; the shortest is shown. */
   pings: number[];
+  /** What was shown, over time. */
+  latency: number[];
   snapshot?: Snapshot;
   cpu: number[];
   rx: number[];
@@ -81,7 +83,7 @@ export const store = {
 export function hostState(id: string): HostState {
   let state = store.states.get(id);
   if (!state) {
-    state = { status: "idle", pings: [], cpu: [], rx: [], tx: [] };
+    state = { status: "idle", pings: [], latency: [], cpu: [], rx: [], tx: [] };
     store.states.set(id, state);
   }
   return state;
@@ -111,6 +113,7 @@ export function setStatus(id: string, status: Status) {
   if (status !== "connected") {
     state.latencyMs = undefined;
     state.pings = [];
+    state.latency = [];
     state.snapshot = undefined;
     state.cpu = [];
     state.rx = [];
@@ -142,6 +145,7 @@ export async function sampleLatency(id: string) {
   if (state.status !== "connected") return;
   state.pings = [...state.pings.slice(-5), sample];
   state.latencyMs = Math.min(...state.pings);
+  state.latency = [...state.latency.slice(1 - HISTORY), state.latencyMs];
   emit("latency");
 }
 

@@ -10,15 +10,18 @@
       <span class="brand" data-tauri-drag-region>HoloShell</span>
     </header>
     <main id="workbench">
-      <div id="left">
+      <div id="side" class="column">
+        <section id="hosts" class="panel"></section>
         <section id="map" class="panel"></section>
-        <div id="stats"></div>
+      </div>
+      <div id="centre" class="column">
+        <section id="stats" class="panel" aria-label="监控"></section>
+        <section id="terminals" class="panel"></section>
+      </div>
+      <div id="tools" class="column">
+        <section id="files" class="panel"></section>
         <section id="processes" class="panel"></section>
       </div>
-      <section id="hosts" class="panel"></section>
-      <section id="files" class="panel"></section>
-      <section id="activity" class="panel"></section>
-      <section id="terminals" class="panel"></section>
     </main>
     <footer id="statusbar"></footer>
     <div id="dialogs"></div>

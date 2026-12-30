@@ -7,7 +7,7 @@ import type { Location } from "../api";
 import { hostLocation, localCity, transferRoute } from "../location";
 import { hostForm } from "../dialogs";
 import { h, icon, iconButton, panelHeader } from "../dom";
-import { hostById, hostState, on, setActive, store, type TransferState } from "../store";
+import { connectedHosts, hostById, hostState, on, setActive, store, type TransferState } from "../store";
 import { ROWS, STEP } from "../land-dots";
 import { createGlobe, type Globe } from "./globe";
 import { connectAndOpen } from "./terminals";
@@ -82,8 +82,11 @@ export function mountMap(root: HTMLElement) {
   const context = canvas.getContext("2d")!;
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-  // The app opens on the flat world map; the globe is one click away.
-  let globe = false;
+  // Each size keeps the form chosen for it. The app opens on the large flat
+  // world map; the small panel beside the terminal starts as a globe, which
+  // shows every link in the room it has.
+  const forms = { large: false, small: true };
+  let globe = forms.large;
   let zoom = 1;
   const view = { lon: localCity().lon, lat: 15 };
   let goal: { lon: number; lat: number } | null = null;
@@ -127,6 +130,7 @@ export function mountMap(root: HTMLElement) {
       title: "切换平面图和地球",
       onclick: () => {
         globe = !globe;
+        forms[root.classList.contains("expanded") ? "large" : "small"] = globe;
         modeButton.textContent = globe ? "2D" : "3D";
         focusActive();
       },
@@ -136,6 +140,11 @@ export function mountMap(root: HTMLElement) {
   const sizeButton = iconButton("expand", "放大地图", () => expand());
   const expand = (expanded = !root.classList.contains("expanded")) => {
     root.classList.toggle("expanded", expanded);
+    if (globe !== forms[expanded ? "large" : "small"]) {
+      globe = !globe;
+      modeButton.textContent = globe ? "2D" : "3D";
+      focusActive();
+    }
     // The button shows what a click will do.
     const label = expanded ? "还原地图" : "放大地图";
     sizeButton.title = label;
@@ -143,6 +152,29 @@ export function mountMap(root: HTMLElement) {
     sizeButton.replaceChildren(icon(expanded ? "shrink" : "expand"));
   };
   const banner = h("div", { class: "map-transfer mono", hidden: true });
+  // Under the small map: the links that are up, the selected one first.
+  const links = h("div", { class: "map-links mono", hidden: true });
+  function listLinks() {
+    const here = localCity().code;
+    const rows = connectedHosts()
+      .sort((a, b) => Number(b.id === store.activeId) - Number(a.id === store.activeId))
+      .slice(0, 3)
+      .map((host) => {
+        const place = hostLocation(host);
+        // A city outside the table has its name for a code.
+        const there = !place || place.code === here ? host.name : place.code === place.name ? place.name : `${place.code} ${place.name}`;
+        const latency = hostState(host.id).latencyMs;
+        return h(
+          "div",
+          { class: host.id === store.activeId ? "active" : "" },
+          h("span", {}, `${here} → ${there}`),
+          h("span", { class: "accent" }, latency === undefined ? "" : `${latency} ms`),
+        );
+      });
+    links.replaceChildren(...rows);
+    links.hidden = rows.length === 0;
+  }
+  on(["hosts", "status", "latency", "active", "local"], listLinks);
   root.append(
     panelHeader(
       "globe",
@@ -153,6 +185,7 @@ export function mountMap(root: HTMLElement) {
         icon("plus"),
         "添加连接",
       ),
+      modeButton,
       sizeButton,
     ),
     h(
@@ -169,7 +202,6 @@ export function mountMap(root: HTMLElement) {
           zoom = 1;
           focusActive();
         }),
-        modeButton,
       ),
       h(
         "div",
@@ -180,6 +212,7 @@ export function mountMap(root: HTMLElement) {
         h("span", { class: "failed" }, "失败"),
       ),
     ),
+    links,
   );
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape") expand(false);

@@ -1,7 +1,8 @@
-// CPU, memory, network, disk and process panels, and the polling behind them.
+// The strip of CPU, memory, network, disk and latency figures above the
+// terminal, the process panel, and the polling behind them.
 
 import { api, type Process, type Snapshot } from "../api";
-import { formatBytes, h, panelHeader, type IconName } from "../dom";
+import { formatBytes, h, panelHeader } from "../dom";
 import { HISTORY, connectedHosts, emit, hostById, hostState, log, on, setStatus, store } from "../store";
 
 const ACTIVE_INTERVAL = 2000;
@@ -35,27 +36,42 @@ function chart(colors: string[]) {
   return { svg, update };
 }
 
-function card(parent: HTMLElement, iconName: IconName, title: string) {
-  const value = h("div", { class: "stat-value mono" });
-  const detail = h("div", { class: "stat-detail muted mono" });
-  const body = h("div", { class: "stat-body" }, value);
-  parent.append(h("section", { class: "panel stat" }, panelHeader(iconName, title), body));
-  return { value, detail, body };
+/** One figure of the strip: its name and a detail above, the value and a drawing below. */
+function cell(parent: HTMLElement, title: string, name = "") {
+  const value = h("span", { class: "stat-value mono" });
+  const detail = h("span", { class: "stat-detail mono" });
+  const main = h("div", { class: "stat-main" }, value);
+  parent.append(
+    h("div", { class: `stat ${name}` }, h("div", { class: "stat-head" }, h("span", {}, title), detail), main),
+  );
+  return { value, detail, main };
+}
+
+/** "3.3 / 8.0 GB": the unit once where both amounts have the same. */
+function share(used: number, total: number) {
+  const [part, whole] = [formatBytes(used), formatBytes(total)];
+  const unit = whole.slice(whole.lastIndexOf(" "));
+  return `${part.endsWith(unit) ? part.slice(0, -unit.length) : part} / ${whole}`;
 }
 
 export function mountMonitor(stats: HTMLElement, processes: HTMLElement) {
-  const cpu = card(stats, "cpu", "CPU");
-  const memory = card(stats, "memory", "内存");
-  const network = card(stats, "network", "网络");
-  const disk = card(stats, "disk", "硬盘");
+  const cpu = cell(stats, "CPU");
+  const memory = cell(stats, "内存");
+  const network = cell(stats, "网络", "rates");
+  const disk = cell(stats, "硬盘");
+  const latency = cell(stats, "延迟");
   const cpuChart = chart(["#6ee7b7"]);
   const netChart = chart(["#60a5fa", "#6ee7b7"]);
+  const latencyChart = chart(["#6ee7b7"]);
   const memoryBar = h("div", { class: "meter" }, h("i"));
   const diskBar = h("div", { class: "meter warm" }, h("i"));
-  cpu.body.append(cpuChart.svg);
-  network.body.append(netChart.svg);
-  memory.body.append(memoryBar, memory.detail);
-  disk.body.append(diskBar, disk.detail);
+  cpu.main.append(cpuChart.svg);
+  memory.main.append(memoryBar);
+  // The two rates are the figures here: the history has the row to itself.
+  network.main.replaceChildren(netChart.svg);
+  disk.main.append(diskBar);
+  latency.main.append(latencyChart.svg);
+  latency.detail.textContent = "SSH 往返";
 
   const os = h("div", { class: "os-line" });
   const rows = h("tbody");
@@ -76,7 +92,7 @@ export function mountMonitor(stats: HTMLElement, processes: HTMLElement) {
 
   const down = h("span", { class: "rx", title: "下行" });
   const up = h("span", { class: "tx", title: "上行" });
-  network.value.append(down, up);
+  network.detail.append(down, up);
 
   /** Sets a text only where it differs, so that nothing else is laid out or painted again. */
   const write = (element: HTMLElement, text: string) => {
@@ -125,17 +141,20 @@ export function mountMonitor(stats: HTMLElement, processes: HTMLElement) {
     const snapshot: Snapshot | undefined = state?.snapshot?.supported ? state.snapshot : undefined;
 
     write(cpu.value, percent(snapshot?.cpuPercent));
+    write(cpu.detail, snapshot ? `${snapshot.cpuCount} 核` : "");
     const memoryPercent = snapshot?.memoryTotal ? (snapshot.memoryUsed / snapshot.memoryTotal) * 100 : null;
     write(memory.value, percent(memoryPercent));
     meter(memoryBar, memoryPercent ?? 0);
-    write(memory.detail, snapshot ? `${formatBytes(snapshot.memoryUsed)} / ${formatBytes(snapshot.memoryTotal)}` : "");
+    write(memory.detail, snapshot ? share(snapshot.memoryUsed, snapshot.memoryTotal) : "");
     const rate = (value: number | null | undefined) => (value == null ? "—" : `${formatBytes(value)}/s`);
     write(down, `↓ ${rate(snapshot?.rxRate)}`);
     write(up, `↑ ${rate(snapshot?.txRate)}`);
     write(disk.value, percent(snapshot?.diskPercent));
     meter(diskBar, snapshot?.diskPercent ?? 0);
-    write(disk.detail, snapshot ? `${formatBytes(snapshot.diskUsed)} / ${formatBytes(snapshot.diskTotal)}` : "");
+    write(disk.detail, snapshot ? share(snapshot.diskUsed, snapshot.diskTotal) : "");
     cpuChart.update([state?.cpu ?? []], 100);
+    write(latency.value, state?.latencyMs === undefined ? "—" : `${state.latencyMs} ms`);
+    latencyChart.update([state?.latency ?? []], Math.max(50, ...(state?.latency ?? [])) * 1.6);
     netChart.update([state?.rx ?? [], state?.tx ?? []], Math.max(1024, ...(state?.rx ?? []), ...(state?.tx ?? [])));
 
     write(
@@ -203,5 +222,5 @@ export function mountMonitor(stats: HTMLElement, processes: HTMLElement) {
   // Up to date at once on coming back.
   document.addEventListener("visibilitychange", poll);
   on(["status"], poll);
-  on(["active", "status", "snapshot", "hosts"], render);
+  on(["active", "status", "snapshot", "hosts", "latency"], render);
 }
