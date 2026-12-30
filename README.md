@@ -52,7 +52,18 @@ npm run tauri dev
 npm run tauri build
 ```
 
-目前只在 macOS（Apple Silicon）上验证过，Windows 和 Linux 尚未测试。
+其他系统需要的编译环境见 [Tauri 的准备工作](https://tauri.app/start/prerequisites/)。
+
+各平台的验证程度：
+
+| 平台 | 状态 |
+| --- | --- |
+| macOS（Apple Silicon） | 日常开发和使用的平台 |
+| macOS（Intel） | 能打出安装包，尚未实际运行 |
+| Windows（x64、ARM64） | 能打出安装包，尚未实际运行 |
+| Linux | 能编译，单元测试和端到端测试通过；界面尚未实际运行，暂不提供安装包 |
+
+安装包由 `.github/workflows/installers.yml` 手动触发构建，都没有签名。
 
 ## 测试
 
