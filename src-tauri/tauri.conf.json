@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "openTerminal",
+  "productName": "HoloShell",
   "version": "0.1.0",
-  "identifier": "dev.openterminal.app",
+  "identifier": "dev.holoshell.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "openTerminal",
+        "title": "HoloShell",
         "width": 1440,
         "height": 900,
         "minWidth": 1120,

@@ -3,8 +3,9 @@
 # installers are then attached to the run as artifacts.
 #
 # They are not signed: Windows shows a SmartScreen warning before running them,
-# and macOS refuses a downloaded copy until it is opened from the context menu
-# (or `xattr -dr com.apple.quarantine openTerminal.app` is run on it).
+# and macOS refuses a downloaded copy until it is allowed under Privacy &
+# Security in System Settings (or `xattr -dr com.apple.quarantine HoloShell.app`
+# is run on it).
 #
 # In a private repository a minute on a macOS machine counts as ten, and on a
 # Windows machine as two.
@@ -70,7 +71,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: openTerminal-${{ matrix.id }}
+          name: HoloShell-${{ matrix.id }}
           if-no-files-found: error
           path: |
             target/**/release/bundle/nsis/*.exe

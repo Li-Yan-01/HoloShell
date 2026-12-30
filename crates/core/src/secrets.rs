@@ -6,7 +6,7 @@ use keyring_core::{Entry, Error as KeyringError};
 
 use crate::{Error, Result};
 
-const SERVICE: &str = "openTerminal";
+const SERVICE: &str = "HoloShell";
 
 /// The keychain of this system, opened on first use: Keychain Services on
 /// macOS, the Credential Manager on Windows, the Secret Service elsewhere.
@@ -52,7 +52,7 @@ mod tests {
     use super::*;
 
     /// Writes to the real keychain, so it runs only when asked for:
-    /// `cargo test -p openterminal-core keychain -- --ignored`.
+    /// `cargo test -p holoshell-core keychain -- --ignored`.
     #[test]
     #[ignore = "uses the system keychain"]
     fn keychain_round_trip() {

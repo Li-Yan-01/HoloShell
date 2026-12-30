@@ -1,4 +1,4 @@
-//! UI-independent core of openTerminal: host storage, SSH sessions, SFTP,
+//! UI-independent core of HoloShell: host storage, SSH sessions, SFTP,
 //! remote monitoring and local shells.
 
 pub mod cwd;

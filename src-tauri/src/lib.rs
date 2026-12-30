@@ -1,4 +1,4 @@
-//! Tauri commands: the bridge between the web UI and `openterminal-core`.
+//! Tauri commands: the bridge between the web UI and `holoshell-core`.
 
 mod picker;
 
@@ -8,15 +8,15 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
-use openterminal_core::edit::{Charset, TextFile};
-use openterminal_core::geo::{self, HostPlace, PublicLocation};
-use openterminal_core::hosts::{AuthMethod, Host, HostStore, Location};
-use openterminal_core::local::LocalShell;
-use openterminal_core::monitor::{self, Monitor, Snapshot};
-use openterminal_core::output::Outbox;
-use openterminal_core::session::{HostKeyInfo, HostKeyPolicy, HostKeyPrompt, Session};
-use openterminal_core::sftp::{Contents, FolderProgress, FolderSummary, Listing};
-use openterminal_core::{search, secrets, Error};
+use holoshell_core::edit::{Charset, TextFile};
+use holoshell_core::geo::{self, HostPlace, PublicLocation};
+use holoshell_core::hosts::{AuthMethod, Host, HostStore, Location};
+use holoshell_core::local::LocalShell;
+use holoshell_core::monitor::{self, Monitor, Snapshot};
+use holoshell_core::output::Outbox;
+use holoshell_core::session::{HostKeyInfo, HostKeyPolicy, HostKeyPrompt, Session};
+use holoshell_core::sftp::{Contents, FolderProgress, FolderSummary, Listing};
+use holoshell_core::{search, secrets, Error};
 use russh::ChannelMsg;
 use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
@@ -784,5 +784,5 @@ pub fn run() {
             sftp_cancel,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running openTerminal");
+        .expect("error while running HoloShell");
 }

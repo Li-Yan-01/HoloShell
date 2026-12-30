@@ -1,6 +1,6 @@
 [package]
-name = "openterminal-core"
-description = "SSH, SFTP, monitoring and host storage for openTerminal"
+name = "holoshell-core"
+description = "SSH, SFTP, monitoring and host storage for HoloShell"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

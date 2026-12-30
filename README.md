@@ -1,4 +1,4 @@
-# openTerminal
+# HoloShell
 
 > 早期项目，未经安全审计。它能修改和删除服务器上的文件，使用风险自负，
 > 用于生产环境前请先看 [安全说明](SECURITY.md)。
@@ -87,7 +87,7 @@ scripts/bench.sh 50 --release
 
 ## 配置文件
 
-macOS 上位于 `~/Library/Application Support/dev.openterminal.app/`：
+macOS 上位于 `~/Library/Application Support/dev.holoshell.desktop/`：
 `hosts.json`（主机列表，不含密码）和 `known_hosts`。
 
 ## 尚未实现

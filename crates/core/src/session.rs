@@ -45,7 +45,7 @@ pub type HostKeyPrompt =
 
 #[derive(Clone)]
 pub struct HostKeyPolicy {
-    /// Keys accepted through openTerminal are appended here.
+    /// Keys accepted through HoloShell are appended here.
     pub app_known_hosts: PathBuf,
     /// Also trusted, never modified (normally `~/.ssh/known_hosts`).
     pub user_known_hosts: Option<PathBuf>,

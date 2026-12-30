@@ -113,7 +113,7 @@ fn client() -> Result<reqwest::Client> {
         .no_proxy()
         .https_only(true)
         .timeout(TIMEOUT)
-        .user_agent("openTerminal")
+        .user_agent("HoloShell")
         .build()
         .map_err(failed)
 }

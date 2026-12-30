@@ -39,7 +39,7 @@ function mountActivity(root: HTMLElement) {
 function mountStatusBar(root: HTMLElement) {
   const location = h("button", { type: "button", title: "设置本机位置", onclick: localCityDialog });
   const count = h("span", { class: "mono" });
-  root.append(h("strong", {}, icon("terminal"), "openTerminal"), location, h("span", { class: "spacer" }), count);
+  root.append(h("strong", {}, icon("terminal"), "HoloShell"), location, h("span", { class: "spacer" }), count);
   const render = () => {
     const ip = localIp();
     location.textContent = `◆ ${localCity().name} · 本机${ip ? ` ${ip}` : ""}${localIpUncertain() ? "（可能是代理出口）" : ""}`;

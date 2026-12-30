@@ -42,8 +42,8 @@ python3 scripts/delay-proxy.py "$PROXY_PORT" "$SSHD_PORT" "$(awk "BEGIN{print $R
 PROXY_PID=$!
 sleep 1
 
-OT_TEST_PORT="$PROXY_PORT" \
-OT_TEST_USER="$(id -un)" \
-OT_TEST_KEY="$TMP/client_key" \
-OT_TEST_DIR="$(cd "$TMP/files" && pwd -P)" \
-  cargo test "$@" -p openterminal-core --test bench -- --ignored --nocapture
+HS_TEST_PORT="$PROXY_PORT" \
+HS_TEST_USER="$(id -un)" \
+HS_TEST_KEY="$TMP/client_key" \
+HS_TEST_DIR="$(cd "$TMP/files" && pwd -P)" \
+  cargo test "$@" -p holoshell-core --test bench -- --ignored --nocapture

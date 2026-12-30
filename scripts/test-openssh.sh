@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-PORT="${OT_TEST_PORT:-22422}"
+PORT="${HS_TEST_PORT:-22422}"
 TMP="$(mktemp -d)"
 PIDS=""
 cleanup() {
@@ -61,16 +61,16 @@ for pid in $PIDS; do
   kill -0 "$pid" 2>/dev/null || { cat "$TMP/sshd.log"; exit 1; }
 done
 
-OT_TEST_PORT="$PORT" \
-OT_TEST_PORT_FULL="$((PORT + 1))" \
-OT_TEST_PORT_PLAIN="$((PORT + 2))" \
-OT_TEST_PORT_NO_RENAME="$((PORT + 3))" \
-OT_TEST_PORT_WRAPPED="$((PORT + 4))" \
-OT_TEST_SFTP_PIDS="$TMP/sftp.pids" \
-OT_TEST_USER="$(id -un)" \
-OT_TEST_KEY="$TMP/client_key" \
-OT_TEST_WRONG_KEY="$TMP/wrong_key" \
-OT_TEST_DIR="$(cd "$TMP/files" && pwd -P)" \
-  cargo test -p openterminal-core --test openssh -- --ignored --nocapture || {
+HS_TEST_PORT="$PORT" \
+HS_TEST_PORT_FULL="$((PORT + 1))" \
+HS_TEST_PORT_PLAIN="$((PORT + 2))" \
+HS_TEST_PORT_NO_RENAME="$((PORT + 3))" \
+HS_TEST_PORT_WRAPPED="$((PORT + 4))" \
+HS_TEST_SFTP_PIDS="$TMP/sftp.pids" \
+HS_TEST_USER="$(id -un)" \
+HS_TEST_KEY="$TMP/client_key" \
+HS_TEST_WRONG_KEY="$TMP/wrong_key" \
+HS_TEST_DIR="$(cd "$TMP/files" && pwd -P)" \
+  cargo test -p holoshell-core --test openssh -- --ignored --nocapture || {
     echo "--- sshd log ---"; tail -n 30 "$TMP/sshd.log"; exit 1;
   }

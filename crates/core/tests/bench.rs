@@ -4,9 +4,9 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Instant;
 
-use openterminal_core::hosts::{AuthMethod, Host};
-use openterminal_core::session::{HostKeyPolicy, Session};
-use openterminal_core::sftp::join;
+use holoshell_core::hosts::{AuthMethod, Host};
+use holoshell_core::session::{HostKeyPolicy, Session};
+use holoshell_core::sftp::join;
 
 fn env(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("{name} not set; use scripts/bench.sh"))
@@ -32,10 +32,10 @@ async fn bench() {
         id: "bench".into(),
         name: "bench".into(),
         address: "127.0.0.1".into(),
-        port: env("OT_TEST_PORT").parse().unwrap(),
-        username: env("OT_TEST_USER"),
+        port: env("HS_TEST_PORT").parse().unwrap(),
+        username: env("HS_TEST_USER"),
         auth: AuthMethod::Key {
-            path: env("OT_TEST_KEY"),
+            path: env("HS_TEST_KEY"),
         },
         location: None,
         located_address: None,
@@ -55,7 +55,7 @@ async fn bench() {
     let _shell = session.shell(80, 24).await.unwrap();
     report("open shell", started, None);
 
-    let remote = env("OT_TEST_DIR");
+    let remote = env("HS_TEST_DIR");
     let started = Instant::now();
     session.list_dir(&remote).await.unwrap();
     report("first directory listing", started, None);

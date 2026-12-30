@@ -6,11 +6,11 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use openterminal_core::edit::Charset;
-use openterminal_core::hosts::{AuthMethod, Host};
-use openterminal_core::session::{HostKeyPolicy, Session};
-use openterminal_core::sftp::{join, Kind};
-use openterminal_core::Error;
+use holoshell_core::edit::Charset;
+use holoshell_core::hosts::{AuthMethod, Host};
+use holoshell_core::session::{HostKeyPolicy, Session};
+use holoshell_core::sftp::{join, Kind};
+use holoshell_core::Error;
 use russh::ChannelMsg;
 
 fn env(name: &str) -> String {
@@ -22,8 +22,8 @@ fn host(key: String) -> Host {
         id: "test".into(),
         name: "test".into(),
         address: "127.0.0.1".into(),
-        port: env("OT_TEST_PORT").parse().unwrap(),
-        username: env("OT_TEST_USER"),
+        port: env("HS_TEST_PORT").parse().unwrap(),
+        username: env("HS_TEST_USER"),
         auth: AuthMethod::Key { path: key },
         location: None,
         located_address: None,
@@ -44,7 +44,7 @@ fn policy(dir: &std::path::Path, accept: bool, prompts: Arc<AtomicUsize>) -> Hos
 
 /// A connection to the server whose port is in the variable `port`.
 async fn connect_to(port: &str, dir: &std::path::Path) -> Session {
-    let mut host = host(env("OT_TEST_KEY"));
+    let mut host = host(env("HS_TEST_KEY"));
     host.port = env(port).parse().unwrap();
     Session::connect(&host, None, policy(dir, true, Arc::default()))
         .await
@@ -71,7 +71,7 @@ fn too_big() -> String {
 async fn a_failed_save_leaves_the_file_as_it_was() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
-    let session = connect_to("OT_TEST_PORT_FULL", dir.path()).await;
+    let session = connect_to("HS_TEST_PORT_FULL", dir.path()).await;
 
     // The copy to be swapped in cannot be written: the file is not touched.
     let folder = tempfile::tempdir().unwrap();
@@ -112,7 +112,7 @@ async fn replacing_files_without_the_atomic_rename() {
     let go = AtomicBool::new(false);
 
     std::fs::write(&file, "old").unwrap();
-    let session = connect_to("OT_TEST_PORT_PLAIN", dir.path()).await;
+    let session = connect_to("HS_TEST_PORT_PLAIN", dir.path()).await;
     session.upload(&local, &remote, &go, |_, _| {}).await.unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), b"new");
     assert_eq!(names(&folder), ["item.lua"]);
@@ -124,7 +124,7 @@ async fn replacing_files_without_the_atomic_rename() {
     assert_eq!(names(&folder), ["item.lua"]);
 
     // A rename that fails must not cost the file that was there.
-    let session = connect_to("OT_TEST_PORT_NO_RENAME", dir.path()).await;
+    let session = connect_to("HS_TEST_PORT_NO_RENAME", dir.path()).await;
     assert!(session.upload(&local, &remote, &go, |_, _| {}).await.is_err());
     assert_eq!(std::fs::read(&file).expect("the old file is gone"), b"saved");
     assert_eq!(names(&folder), ["item.lua"]);
@@ -144,7 +144,7 @@ async fn uploading_over_a_link_keeps_the_link() {
     std::fs::write(&real, "old").unwrap();
     std::os::unix::fs::symlink("shared/config.lua", &link).unwrap();
 
-    let session = connect_to("OT_TEST_PORT", dir.path()).await;
+    let session = connect_to("HS_TEST_PORT", dir.path()).await;
     let go = AtomicBool::new(false);
     session
         .upload(&local, link.to_str().unwrap(), &go, |_, _| {})
@@ -187,7 +187,7 @@ async fn replacing_a_file_keeps_its_group_and_mode() {
     };
     assert_eq!(kept(), (group, 0o2750));
 
-    let session = connect_to("OT_TEST_PORT", dir.path()).await;
+    let session = connect_to("HS_TEST_PORT", dir.path()).await;
     let remote = file.to_str().unwrap();
     session
         .upload(&local, remote, &AtomicBool::new(false), |_, _| {})
@@ -206,11 +206,11 @@ async fn replacing_a_file_keeps_its_group_and_mode() {
 #[ignore = "needs a running sshd"]
 async fn files_work_again_after_the_sftp_server_ends() {
     let dir = tempfile::tempdir().unwrap();
-    let session = connect_to("OT_TEST_PORT_WRAPPED", dir.path()).await;
+    let session = connect_to("HS_TEST_PORT_WRAPPED", dir.path()).await;
     session.list_dir("/").await.unwrap();
 
     // The server of this connection only; the connection itself stays.
-    let pids = std::fs::read_to_string(env("OT_TEST_SFTP_PIDS")).unwrap();
+    let pids = std::fs::read_to_string(env("HS_TEST_SFTP_PIDS")).unwrap();
     let pid = pids.lines().last().unwrap();
     let ended = std::process::Command::new("kill").arg(pid).status().unwrap();
     assert!(ended.success());
@@ -234,14 +234,14 @@ async fn deleting_a_wide_and_deep_folder() {
             std::fs::write(root.join(format!("b{branch}/g{file}")), "x").unwrap();
         }
     }
-    let session = connect_to("OT_TEST_PORT", dir.path()).await;
+    let session = connect_to("HS_TEST_PORT", dir.path()).await;
     let go = AtomicBool::new(false);
     let path = root.to_str().unwrap();
     let contents = session.inspect(path, &go).await.unwrap();
     assert_eq!((contents.files, contents.folders), (300, 45));
     let mut last = Default::default();
     session
-        .remove(path, &go, |p: &openterminal_core::sftp::FolderProgress| {
+        .remove(path, &go, |p: &holoshell_core::sftp::FolderProgress| {
             last = p.clone()
         })
         .await
@@ -255,7 +255,7 @@ async fn deleting_a_wide_and_deep_folder() {
 async fn session_against_openssh() {
     let dir = tempfile::tempdir().unwrap();
     let prompts = Arc::new(AtomicUsize::new(0));
-    let host = host(env("OT_TEST_KEY"));
+    let host = host(env("HS_TEST_KEY"));
 
     // A rejected host key stops the connection before authentication.
     let rejected = Session::connect(&host, None, policy(dir.path(), false, prompts.clone())).await;
@@ -271,7 +271,7 @@ async fn session_against_openssh() {
 
     let mut wrong = host.clone();
     wrong.auth = AuthMethod::Key {
-        path: env("OT_TEST_WRONG_KEY"),
+        path: env("HS_TEST_WRONG_KEY"),
     };
     let denied = Session::connect(&wrong, None, policy(dir.path(), true, prompts.clone())).await;
     assert!(matches!(denied, Err(Error::AuthFailed)));
@@ -404,7 +404,7 @@ async fn session_against_openssh() {
     assert!(String::from_utf8_lossy(&screen).contains("marker42"));
 
     // SFTP: upload, list, download, replace, cancel.
-    let remote = env("OT_TEST_DIR");
+    let remote = env("HS_TEST_DIR");
     let local = dir.path().join("source.bin");
     let content: Vec<u8> = (0..5_000_000u32).map(|i| (i % 251) as u8).collect();
     std::fs::write(&local, &content).unwrap();

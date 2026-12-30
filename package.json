@@ -1,5 +1,5 @@
 {
-  "name": "openterminal",
+  "name": "holoshell",
   "version": "0.1.0",
   "private": true,
   "description": "An open-source SSH terminal workbench",
