@@ -78,7 +78,7 @@
 | style-mod | 4.1.5 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 
-## 核心与外壳（Rust，561 个）
+## 核心与外壳（Rust，543 个）
 
 | 名称 | 版本 | 许可证 |
 | --- | --- | --- |
@@ -94,15 +94,7 @@
 | anyhow | 1.0.105 | MIT OR Apache-2.0 |
 | apple-native-keyring-store | 1.0.3 | MIT OR Apache-2.0 |
 | argon2 | 0.6.0 | MIT OR Apache-2.0 |
-| async-broadcast | 0.7.2 | MIT OR Apache-2.0 |
 | async-channel | 2.5.0 | Apache-2.0 OR MIT |
-| async-executor | 1.14.1 | Apache-2.0 OR MIT |
-| async-io | 2.7.0 | Apache-2.0 OR MIT |
-| async-lock | 3.5.0 | Apache-2.0 OR MIT |
-| async-process | 2.6.0 | Apache-2.0 OR MIT |
-| async-recursion | 1.2.0 | MIT OR Apache-2.0 |
-| async-signal | 0.2.15 | Apache-2.0 OR MIT |
-| async-task | 4.8.0 | Apache-2.0 OR MIT |
 | async-trait | 0.1.95 | MIT OR Apache-2.0 |
 | atk | 0.19.0 | MIT |
 | atk-sys | 0.19.0 | MIT |
@@ -122,7 +114,6 @@
 | block-buffer | 0.12.3 | MIT OR Apache-2.0 |
 | block-padding | 0.4.2 | MIT OR Apache-2.0 |
 | block2 | 0.6.2 | MIT |
-| blocking | 1.7.0 | Apache-2.0 OR MIT |
 | blowfish | 0.10.0 | MIT OR Apache-2.0 |
 | brotli | 9.1.6 | BSD-3-Clause AND MIT |
 | brotli-decompressor | 6.4.2 | BSD-3-Clause/MIT |
@@ -199,8 +190,6 @@
 | encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
 | endi | 1.1.1 | MIT |
 | enum_dispatch | 0.3.13 | MIT OR Apache-2.0 |
-| enumflags2 | 0.7.12 | MIT OR Apache-2.0 |
-| enumflags2_derive | 0.7.12 | MIT OR Apache-2.0 |
 | equivalent | 1.0.3 | Apache-2.0 OR MIT |
 | erased-serde | 0.4.12 | MIT OR Apache-2.0 |
 | errno | 0.3.15 | MIT OR Apache-2.0 |
@@ -224,7 +213,6 @@
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
 | futures-executor | 0.3.34 | MIT OR Apache-2.0 |
 | futures-io | 0.3.34 | MIT OR Apache-2.0 |
-| futures-lite | 2.7.0 | Apache-2.0 OR MIT |
 | futures-macro | 0.3.34 | MIT OR Apache-2.0 |
 | futures-sink | 0.3.34 | MIT OR Apache-2.0 |
 | futures-task | 0.3.34 | MIT OR Apache-2.0 |
@@ -256,7 +244,6 @@
 | hashbrown | 0.14.5 | MIT OR Apache-2.0 |
 | hashbrown | 0.17.2 | MIT OR Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
-| hermit-abi | 0.5.3 | MIT OR Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
 | hex-literal | 1.1.0 | MIT OR Apache-2.0 |
 | hkdf | 0.13.0 | MIT OR Apache-2.0 |
@@ -304,7 +291,6 @@
 | keccak | 0.2.4 | Apache-2.0 OR MIT |
 | kem | 0.3.0 | Apache-2.0 OR MIT |
 | keyboard-types | 0.8.3 | MIT OR Apache-2.0 |
-| keyring | 4.2.0 | MIT OR Apache-2.0 |
 | keyring-core | 1.1.1 | MIT OR Apache-2.0 |
 | lazy_static | 1.5.1 | MIT OR Apache-2.0 |
 | libappindicator | 0.10.0 | Apache-2.0 OR MIT |
@@ -391,13 +377,11 @@
 | phf_macros | 0.14.0 | MIT |
 | phf_shared | 0.14.0 | MIT |
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
-| piper | 0.2.5 | MIT OR Apache-2.0 |
 | pkcs1 | 0.8.0 | Apache-2.0 OR MIT |
 | pkcs5 | 0.8.1 | Apache-2.0 OR MIT |
 | pkcs8 | 0.11.0 | Apache-2.0 OR MIT |
 | plist | 1.11.0 | MIT |
 | png | 0.18.1 | MIT OR Apache-2.0 |
-| polling | 3.12.0 | Apache-2.0 OR MIT |
 | poly1305 | 0.9.1 | Apache-2.0 OR MIT |
 | polyval | 0.7.3 | Apache-2.0 OR MIT |
 | portable-atomic | 1.15.0 | Apache-2.0 OR MIT |
@@ -452,7 +436,7 @@
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 |
 | scrypt | 0.12.0 | MIT OR Apache-2.0 |
 | sec1 | 0.8.1 | Apache-2.0 OR MIT |
-| secret-service | 5.2.0 | MIT OR Apache-2.0 |
+| secret-service | 6.0.0 | MIT OR Apache-2.0 |
 | security-framework | 3.7.0 | MIT OR Apache-2.0 |
 | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 |
 | selectors | 0.41.0 | MPL-2.0 |
@@ -479,7 +463,6 @@
 | shake | 0.1.0 | MIT OR Apache-2.0 |
 | shared_library | 0.1.9 | Apache-2.0/MIT |
 | shell-words | 1.1.1 | MIT/Apache-2.0 |
-| signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 |
 | signature | 3.0.0 | Apache-2.0 OR MIT |
 | simd_cesu8 | 1.2.1 | Apache-2.0 OR MIT |
 | simd-adler32 | 0.3.10 | MIT |
@@ -541,7 +524,6 @@
 | tower-layer | 0.3.3 | MIT |
 | tower-service | 0.3.3 | MIT |
 | tracing | 0.1.45 | MIT |
-| tracing-attributes | 0.1.32 | MIT |
 | tracing-core | 0.1.37 | MIT |
 | tray-icon | 0.27.0 | MIT OR Apache-2.0 |
 | try-lock | 0.2.5 | MIT |
@@ -627,10 +609,10 @@
 | x11-dl | 2.21.0 | MIT |
 | yoke | 0.8.4 | Unicode-3.0 |
 | yoke-derive | 0.8.4 | Unicode-3.0 |
-| zbus | 5.19.2 | MIT |
-| zbus_macros | 5.19.2 | MIT |
-| zbus_names | 4.3.5 | MIT |
-| zbus-secret-service-keyring-store | 1.0.1 | MIT OR Apache-2.0 |
+| zbus | 6.11.0 | MIT |
+| zbus_macros | 6.11.0 | MIT |
+| zbus_utils | 6.2.1 | MIT |
+| zbus-secret-service-keyring-store | 2.1.0 | MIT OR Apache-2.0 |
 | zcheapstr | 1.4.0 | MIT |
 | zerofrom | 0.1.8 | Unicode-3.0 |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 |
@@ -640,6 +622,6 @@
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
 | zlib-rs | 0.6.10 | Zlib |
 | zmij | 1.0.23 | MIT |
-| zvariant | 5.15.2 | MIT |
-| zvariant_derive | 5.15.1 | MIT |
-| zvariant_utils | 4.2.1 | MIT |
+| zocket | 0.3.0 | MIT |
+| zruntime | 0.2.5 | MIT |
+| zruntime | 0.3.1 | MIT |

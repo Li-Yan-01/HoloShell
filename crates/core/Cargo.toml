@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 encoding_rs = "0.8.44"
 futures-util = "0.3.34"
-keyring = "4.2.0"
+keyring-core = "1.1.1"
 portable-pty = "0.9.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
 russh = "0.67.1"
@@ -21,3 +21,15 @@ uuid = { version = "1.30.0", features = ["v4"] }
 
 [dev-dependencies]
 tempfile = "3.27.0"
+
+# The keychain of each system. The stores are named here, not taken from the
+# `keyring` crate, which ties Linux to a version built on libraries that are no
+# longer maintained.
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = "1.1.0"
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+zbus-secret-service-keyring-store = { version = "2.1.0", features = ["crypto-rust"] }

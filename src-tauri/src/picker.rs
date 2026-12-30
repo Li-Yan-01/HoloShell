@@ -6,6 +6,7 @@
 use std::path::PathBuf;
 
 use tauri::WebviewWindow;
+#[cfg(target_os = "macos")]
 use tokio::sync::oneshot;
 
 /// Shows the panel as a sheet of `window`. `None` means it was cancelled.
