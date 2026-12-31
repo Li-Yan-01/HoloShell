@@ -17,7 +17,7 @@
 ## 下载
 
 安装包在 [Releases](https://github.com/Li-Yan-01/HoloShell/releases) 页面，有 macOS（Apple Silicon、Intel）
-和 Windows（x64、ARM64）四种。它们都没有签名，第一次打开的方法见各版本的说明。
+和 Windows（x64、ARM64）四种。它们都没有用开发者证书签名，第一次打开的方法见各版本的说明。
 
 ## 功能
 
@@ -78,7 +78,7 @@ npm run tauri build
 
 ## 发布
 
-安装包由 `.github/workflows/installers.yml` 构建，都没有签名。推送版本标签时，它构建四种安装包并发布到
+安装包由 `.github/workflows/installers.yml` 构建，都没有用开发者证书签名（macOS 应用带临时签名）。推送版本标签时，它构建四种安装包并发布到
 Releases；在 Actions 页面手动运行时只构建，安装包挂在那次运行下面。
 
 发布一个版本：先把 `src-tauri/tauri.conf.json`、`package.json` 和 `Cargo.toml` 里的版本号改成一致并提交，

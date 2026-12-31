@@ -5,7 +5,9 @@
 # `gh workflow run installers.yml`, it only builds: the installers are then
 # attached to the run as artifacts.
 #
-# They are not signed: Windows shows a SmartScreen warning before running them,
+# They are not signed with a developer certificate (the macOS apps carry an
+# ad-hoc signature, without which a downloaded copy is reported as damaged):
+# Windows shows a SmartScreen warning before running them,
 # and macOS refuses a downloaded copy until it is allowed under Privacy &
 # Security in System Settings (or `xattr -dr com.apple.quarantine HoloShell.app`
 # is run on it).

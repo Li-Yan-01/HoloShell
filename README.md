@@ -20,7 +20,7 @@ The servers, addresses and figures in the screenshots are made up for the demons
 ## Download
 
 Installers are on the [Releases](https://github.com/Li-Yan-01/HoloShell/releases) page, in four kinds:
-macOS (Apple Silicon, Intel) and Windows (x64, ARM64). None of them is signed; each release says how to
+macOS (Apple Silicon, Intel) and Windows (x64, ARM64). None of them is signed with a developer certificate; each release says how to
 open it the first time.
 
 ## Features
@@ -93,7 +93,7 @@ How far each platform has been checked:
 
 ## Releasing
 
-The installers are built by `.github/workflows/installers.yml`, and none is signed. When a version tag is
+The installers are built by `.github/workflows/installers.yml`, and none is signed with a developer certificate (the macOS apps carry an ad-hoc signature). When a version tag is
 pushed it builds the four installers and publishes them to Releases; run by hand from the Actions page it
 only builds, and the installers are attached to that run.
 
