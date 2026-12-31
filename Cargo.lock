@@ -1736,7 +1736,7 @@ dependencies = [
 
 [[package]]
 name = "holoshell"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "block2",
  "dirs",
@@ -1759,7 +1759,7 @@ dependencies = [
 
 [[package]]
 name = "holoshell-core"
-version = "0.1.5"
+version = "0.1.6"
 dependencies = [
  "apple-native-keyring-store",
  "encoding_rs",
