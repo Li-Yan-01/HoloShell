@@ -78,7 +78,7 @@
 | style-mod | 4.1.5 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 
-## 核心与外壳（Rust，559 个）
+## 核心与外壳（Rust，551 个）
 
 | 名称 | 版本 | 许可证 |
 | --- | --- | --- |
@@ -99,8 +99,6 @@
 | atk | 0.19.0 | MIT |
 | atk-sys | 0.19.0 | MIT |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT |
-| aws-lc-rs | 1.20.0 | ISC AND (Apache-2.0 OR ISC) |
-| aws-lc-sys | 0.48.0 | ISC AND (Apache-2.0 OR ISC) AND Apache-2.0 AND MIT AND BSD-3-Clause AND (Apache-2.0 OR ISC OR MIT) AND (Apache-2.0 OR ISC OR MIT-0) |
 | base16ct | 1.0.0 | Apache-2.0 OR MIT |
 | base64 | 0.21.7 | MIT OR Apache-2.0 |
 | base64 | 0.23.1 | MIT OR Apache-2.0 |
@@ -306,7 +304,6 @@
 | litemap | 0.8.3 | Unicode-3.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
 | log | 0.4.35 | MIT OR Apache-2.0 |
-| lru-slab | 0.1.3 | MIT OR Apache-2.0 OR Zlib |
 | markup5ever | 0.40.0 | MIT OR Apache-2.0 |
 | md5 | 0.8.1 | Apache-2.0 OR MIT |
 | memchr | 2.8.4 | Unlicense OR MIT |
@@ -400,15 +397,11 @@
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 |
 | proc-macro2 | 1.0.113 | MIT OR Apache-2.0 |
 | quick-xml | 0.42.0 | MIT |
-| quinn | 0.11.12 | MIT OR Apache-2.0 |
-| quinn-proto | 0.11.19 | MIT OR Apache-2.0 |
-| quinn-udp | 0.5.16 | MIT OR Apache-2.0 |
 | quote | 1.0.47 | MIT OR Apache-2.0 |
 | r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later |
 | rand | 0.10.5 | MIT OR Apache-2.0 |
 | rand_core | 0.10.1 | MIT OR Apache-2.0 |
-| rand_pcg | 0.10.3 | MIT OR Apache-2.0 |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib |
 | redox_syscall | 0.5.18 | MIT |
 | redox_users | 0.5.3 | MIT |
@@ -518,7 +511,6 @@
 | time-core | 0.1.9 | MIT OR Apache-2.0 |
 | time-macros | 0.2.32 | MIT OR Apache-2.0 |
 | tinystr | 0.8.5 | Unicode-3.0 |
-| tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT |
 | tokio | 1.55.1 | MIT |
 | tokio-macros | 2.7.2 | MIT |
 | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 |

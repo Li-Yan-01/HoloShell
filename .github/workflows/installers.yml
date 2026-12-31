@@ -98,8 +98,6 @@ jobs:
         # The second settings file turns on the update packages and their signatures.
         run: npm run tauri build -- --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
         env:
-          # The cryptography library otherwise wants an assembler installed on Windows.
-          AWS_LC_SYS_PREBUILT_NASM: 1
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           # The key has none; unset, the build would stop to ask for it.
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""

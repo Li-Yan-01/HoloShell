@@ -10,8 +10,26 @@ encoding_rs = "0.8.44"
 futures-util = "0.3.34"
 keyring-core = "1.1.1"
 portable-pty = "0.9.0"
-reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
-russh = "0.67.1"
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls-no-provider"] }
+# russh's defaults, with ring in place of aws-lc-rs: one cryptography library for
+# SSH and HTTPS instead of two.
+russh = { version = "0.67.1", default-features = false, features = [
+    "ring",
+    "flate2",
+    "cipher-aes-cbc",
+    "cipher-aes-ctr",
+    "cipher-aes-gcm",
+    "kex-dh",
+    "kex-ecdh",
+    "kex-mlkem",
+    "kex-mlkem-nistp",
+    "key-ecdsa",
+    "key-mldsa",
+    "key-rsa",
+    "key-encryption",
+    "hash-sha1",
+] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 russh-sftp = "4.0.0"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"

@@ -12,7 +12,11 @@ license = "MIT"
 [profile.dev.package."*"]
 opt-level = 3
 
+# Built for size. The ciphers, where the processor time of a transfer goes, are
+# assembly in ring, which this setting does not touch: scripts/bench.sh measures
+# the same speed as with opt-level 3.
 [profile.release]
+opt-level = "s"
 lto = true
 strip = true
 codegen-units = 1
