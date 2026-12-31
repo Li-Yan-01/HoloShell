@@ -47,6 +47,11 @@ open it the first time.
   double-click a node to connect
 - **Updates**: when a newer version is out, an update button appears at the top right; a click downloads it,
   checks its signature, puts it in place of the running version and restarts
+- **AI tools (HoloLink)**: lets AI coding tools work on the servers in the host list, through an MCP server
+  that comes with the app (`holoshell mcp`). Every server is closed to them until you open it, to one of
+  three levels: look only, changes after you approve each one, or changes without asking. Everything they
+  do is written down. Claude Code is set up from the panel; any other tool that speaks MCP can be given
+  the command by hand. The app has to be running
 
 ## Security
 
@@ -65,6 +70,9 @@ How to report a vulnerability, what the program does on a server and what it sen
   Choosing a fixed city in the status bar stops the lookups for this computer (not those for servers)
 - After starting, and every six hours from then on, the app asks GitHub whether there is a newer version. An
   update is downloaded only when its button is clicked, and installed only if it carries this project's signature
+- AI tools reach a server only if you opened it to them, and never get its password or key: the app makes
+  the connection and hands back the result. What comes back from a server can still mislead an AI tool, so
+  open servers that matter only to the "approve each change" level
 
 ## Building
 
@@ -155,7 +163,9 @@ are generated ahead of time by `node scripts/land-dots.mjs`.
 ## Configuration files
 
 On macOS they are in `~/Library/Application Support/dev.holoshell.desktop/`:
-`hosts.json` (the host list, without passwords) and `known_hosts`.
+`hosts.json` (the host list, without passwords) and `known_hosts`. With AI tools in use also
+`agents.json` (how far each host is open to them), `agent-audit.jsonl` (what they did) and `agent.json`
+(how the app's own `mcp` command reaches the running app; rewritten at every start).
 
 ## Not implemented yet
 

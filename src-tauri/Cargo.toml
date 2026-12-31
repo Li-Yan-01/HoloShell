@@ -17,11 +17,19 @@ holoshell-core = { version = "0.1.0", path = "../crates/core" }
 # The features are chosen in holoshell-core.
 russh = { version = "0.67.1", default-features = false }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+# Keys stay in the order they were read in: an AI tool's settings file is
+# written back with only the lines of this app changed.
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-updater = "2.14.1"
-tokio = "1.55.1"
+tokio = { version = "1.55.1", features = ["io-std", "io-util", "net", "rt", "sync", "time"] }
+# Where the settings folder is, as tauri finds it, for the `mcp` command that runs without it.
+dirs = "7"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.55.1", features = ["macros", "rt"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"

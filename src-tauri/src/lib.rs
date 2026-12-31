@@ -1,5 +1,8 @@
 //! Tauri commands: the bridge between the web UI and `holoshell-core`.
 
+mod gateway;
+mod integrations;
+mod mcp;
 mod picker;
 mod update;
 
@@ -80,6 +83,8 @@ struct AppState {
     terminals: Mutex<HashMap<String, Terminal>>,
     next_terminal: AtomicU64,
     transfers: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// What AI tools may do, and their way in.
+    agent: gateway::Gateway,
 }
 
 impl AppState {
@@ -121,6 +126,8 @@ async fn save_host(
 ) -> CommandResult<Host> {
     let previous = lock(&state.hosts).get(&host.id).ok().cloned();
     let saved = lock(&state.hosts).save(host).map_err(fail)?;
+    // Its address or account may have changed: AI tools get a new connection.
+    state.agent.forget(&saved.id).await;
     let auth_changed = previous
         .is_some_and(|p| std::mem::discriminant(&p.auth) != std::mem::discriminant(&saved.auth));
     match secret.as_deref() {
@@ -140,6 +147,8 @@ async fn delete_host(state: State<'_, AppState>, id: String) -> CommandResult<()
         let _ = connection.session.disconnect().await;
     }
     lock(&state.hosts).delete(&id).map_err(fail)?;
+    state.agent.close(&id);
+    state.agent.forget(&id).await;
     secrets::delete(&id).map_err(fail)
 }
 
@@ -818,7 +827,9 @@ pub fn run() {
                 terminals: Mutex::default(),
                 next_terminal: AtomicU64::default(),
                 transfers: Mutex::default(),
+                agent: gateway::Gateway::open(&dir)?,
             });
+            gateway::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -855,7 +866,23 @@ pub fn run() {
             sftp_cancel,
             update::update_check,
             update::update_install,
+            gateway::agent_panel,
+            gateway::agent_set_level,
+            gateway::agent_answer,
+            gateway::agent_tool_preview,
+            gateway::agent_tool_install,
+            gateway::agent_tool_remove,
         ])
-        .run(tauri::generate_context!())
+        .run(context())
         .expect("error while running HoloShell");
+}
+
+/// The app as it was built: its settings, name and pages.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// `holoshell mcp`: see `mcp.rs`.
+pub fn mcp(args: &[String]) -> i32 {
+    mcp::run(&context().config().identifier, args)
 }

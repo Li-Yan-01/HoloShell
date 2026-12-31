@@ -1,7 +1,7 @@
 // Modal dialogs: host editor, connection progress, host key and confirmation.
 
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, type AuthMethod, type Host, type HostKeyPrompt } from "./api";
+import { api, type AgentAsk, type AgentPreview, type AuthMethod, type Host, type HostKeyPrompt } from "./api";
 import { CITIES } from "./cities";
 import { h, icon } from "./dom";
 import {
@@ -125,6 +125,75 @@ export function hostKeyDialog(prompt: HostKeyPrompt): () => void {
   );
   cancel.focus();
   return () => answer(false);
+}
+
+/**
+ * An AI tool wants to change something on a host whose changes are asked
+ * about one by one. Unanswered, it is turned away when the time is up.
+ */
+export function agentAskDialog(ask: AgentAsk): void {
+  let answered = false;
+  const answer = (allow: boolean) => {
+    if (answered) return;
+    answered = true;
+    clearInterval(ticking);
+    void api.agentAnswer(ask.id, allow);
+    modal.close();
+  };
+  const modal = dialog(`${ask.client} 请求操作 ${ask.host}`, () => answer(false), "agent-ask");
+  const refuse = button("拒绝", () => answer(false), "danger");
+  let left = ask.seconds;
+  const countdown = h("span", { class: "muted mono" }, `${left} 秒后自动拒绝`);
+  const ticking = window.setInterval(() => {
+    left -= 1;
+    countdown.textContent = `${left} 秒后自动拒绝`;
+    if (left <= 0) answer(false);
+  }, 1000);
+  modal.body.append(
+    h("p", { class: "mono fingerprint" }, ask.action),
+    h(
+      "dl",
+      { class: "facts" },
+      h("dt", {}, "服务器"),
+      h("dd", {}, ask.host, " ", h("span", { class: "muted mono" }, ask.address)),
+      h("dt", {}, "发起方"),
+      h("dd", {}, ask.client),
+      ...(ask.reason
+        ? [h("dt", {}, "AI 的说明"), h("dd", {}, ask.reason, h("span", { class: "muted" }, "（AI 自己写的，未经核实）"))]
+        : []),
+    ),
+    h("div", { class: "dialog-buttons" }, countdown, refuse, button("允许一次", () => answer(true), "primary")),
+  );
+  refuse.focus();
+}
+
+/**
+ * What would be written into an AI tool's settings, shown before it is.
+ * Resolves to whether the user went ahead.
+ */
+export function agentInstallDialog(tool: string, preview: AgentPreview): Promise<boolean> {
+  return new Promise((resolve) => {
+    const finish = (go: boolean) => {
+      modal.close();
+      resolve(go);
+    };
+    const modal = dialog(`接入 ${tool}`, () => finish(false), "agent-install");
+    const cancel = button("取消", () => finish(false));
+    modal.body.append(
+      h("p", { class: "muted" }, "将写入的内容"),
+      h("div", { class: "written" }, h("div", { class: "mono" }, preview.path), h("pre", { class: "mono" }, preview.snippet)),
+      h(
+        "ul",
+        { class: "notes" },
+        preview.backup && h("li", {}, "原文件先备份为 ", h("span", { class: "mono" }, preview.backup)),
+        h("li", {}, "不写入任何密码、私钥或服务器地址"),
+        h("li", {}, "可以随时在这里卸载，卸载只删掉上面新增的内容"),
+        h("li", {}, `接入后重启 ${tool} 才会生效`),
+      ),
+      buttons(cancel, button("写入并接入", () => finish(true), "primary")),
+    );
+    cancel.focus();
+  });
 }
 
 const connecting = new Set<string>();

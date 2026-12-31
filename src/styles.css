@@ -1683,6 +1683,638 @@ kbd {
   }
 }
 
+/* ---- HoloLink: AI tools ---- */
+
+/* Over the workbench, as the enlarged map is, and over an enlarged terminal. */
+#agents {
+  position: absolute;
+  inset: 8px;
+  z-index: 11;
+}
+
+.ag-tag {
+  padding: 0 6px;
+  border: 1px solid #2f6f5b;
+  color: var(--accent);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+}
+
+.ag-what {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 6px;
+  font-size: 11px;
+}
+
+.ag-status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.ag-status.on {
+  color: var(--accent);
+}
+
+.ag-status.on::before {
+  box-shadow: 0 0 8px var(--accent);
+}
+
+.ag-status.off {
+  color: var(--error);
+}
+
+.ag-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: clamp(220px, 20%, 290px) minmax(0, 1fr) clamp(280px, 26%, 350px);
+  gap: 8px;
+  padding: 8px;
+}
+
+.ag-centre,
+.ag-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ag-box {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.ag-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 32px;
+  flex: none;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ag-box h3 {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.ag-note {
+  flex: none;
+  padding: 0 10px 8px;
+  font-size: 11px;
+}
+
+.ag-label {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+/* The tools */
+
+.ag-tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  min-height: 46px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ag-tool:hover {
+  border-color: var(--line-strong);
+}
+
+.ag-tool.selected {
+  border-color: var(--accent);
+  background: #10261f;
+}
+
+.ag-tool.later {
+  opacity: 0.62;
+}
+
+.ag-code {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.ag-tool.linked .ag-code {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ag-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ag-name span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.ag-tool.linked .ag-name span {
+  color: var(--accent);
+}
+
+/* The picture: tool, gateway, hosts */
+
+.ag-link {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: clamp(200px, 34%, 270px);
+  padding: 0 24px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(#17323c 1px, transparent 1.3px) 0 0 / 12px 12px,
+    #081015;
+}
+
+.ag-link > .ag-label {
+  position: absolute;
+  left: 24px;
+  top: 12px;
+}
+
+.ag-corner {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 0 solid var(--accent);
+}
+
+.ag-corner.tl {
+  left: 8px;
+  top: 8px;
+  border-width: 1px 0 0 1px;
+}
+
+.ag-corner.br {
+  right: 8px;
+  bottom: 8px;
+  border-width: 0 1px 1px 0;
+}
+
+.ag-node {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  font-size: 11px;
+}
+
+.ag-node strong {
+  font-size: 13px;
+}
+
+.ag-wire {
+  flex: 1;
+  min-width: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+}
+
+/* A dashed line; where something goes over it, the dashes move. */
+.ag-wire i,
+.ag-out i {
+  align-self: stretch;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--line-strong) 0 8px, transparent 8px 24px) 0 0 / 24px 1px;
+}
+
+.ag-wire i.flow,
+.ag-out i.flow {
+  background-image: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 24px);
+  animation: ag-flow 1.1s linear infinite;
+}
+
+.ag-wire i.flow {
+  color: var(--accent);
+}
+
+@keyframes ag-flow {
+  to {
+    background-position: 24px 0;
+  }
+}
+
+.ag-core {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 164px;
+  height: 164px;
+  text-align: center;
+  font-size: 11px;
+}
+
+.ag-core > div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ag-core strong {
+  color: var(--accent);
+  letter-spacing: 0.12em;
+}
+
+.ag-core .ring {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.ag-core .outer {
+  inset: 0;
+  border: 1px dashed #2f6f5b;
+  animation: ag-turn 22s linear infinite;
+}
+
+.ag-core .middle {
+  inset: 10px;
+  border: 1px solid #1f4b40;
+}
+
+.ag-core .inner {
+  inset: 22px;
+  border: 1px solid var(--accent);
+  box-shadow:
+    0 0 22px rgba(110, 231, 183, 0.28),
+    inset 0 0 18px rgba(110, 231, 183, 0.16);
+}
+
+.ag-core.off .inner {
+  border-color: var(--error);
+  box-shadow: none;
+}
+
+.ag-core.off strong {
+  color: var(--error);
+}
+
+@keyframes ag-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ag-hosts-out {
+  flex: 2;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 11px;
+}
+
+.ag-out {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--accent);
+}
+
+.ag-out.read {
+  color: var(--local);
+}
+
+.ag-out.confirm {
+  color: var(--warn);
+}
+
+.ag-out i {
+  flex: 1;
+  min-width: 16px;
+}
+
+.ag-out > div {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 168px;
+  padding: 6px 10px;
+  border: 1px solid currentColor;
+  background: var(--panel);
+}
+
+.ag-out > div span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+/* What is installed in the tool */
+
+.ag-detail {
+  flex: 1;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow: auto;
+}
+
+.ag-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ag-title h3 {
+  font-size: 14px;
+}
+
+.ag-parts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ag-part {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.ag-part > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ag-part > div:first-child span {
+  font-size: 11px;
+}
+
+.ag-part p {
+  flex: 1;
+  min-height: 34px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ag-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.ag-actions .button {
+  flex: 1;
+}
+
+.ag-ops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ag-ops span {
+  padding: 2px 8px;
+  border: 1px solid var(--line-strong);
+  font-size: 11px;
+}
+
+.ag-ops .changes {
+  border-color: #5c4a16;
+  color: var(--warn);
+}
+
+/* How far each host is open */
+
+.ag-levels {
+  flex: 0 1 auto;
+  max-height: 55%;
+}
+
+.ag-host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.ag-host > div:first-child {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ag-host > div:first-child span {
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ag-pills button {
+  height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ag-pills button:hover {
+  border-color: var(--line-strong);
+}
+
+.ag-pills button.on {
+  border-color: currentColor;
+  background: var(--raised);
+  font-weight: 600;
+}
+
+.ag-pills .closed.on {
+  color: var(--text);
+}
+
+.ag-pills .read.on {
+  color: var(--local);
+}
+
+.ag-pills .confirm.on {
+  color: var(--warn);
+}
+
+.ag-pills .allow.on {
+  color: var(--accent);
+}
+
+/* What they did */
+
+.ag-log {
+  flex: 1;
+}
+
+.ag-log th:nth-child(1) {
+  width: 72px;
+}
+
+.ag-log th:nth-child(2) {
+  width: auto;
+}
+
+.ag-log th:nth-child(3) {
+  width: 52px;
+  text-align: right;
+}
+
+.ag-log td {
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.ag-log td:nth-child(3) {
+  text-align: right;
+}
+
+.ag-log td div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The two dialogs */
+
+.agent-install .dialog,
+.agent-ask .dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.agent-ask .dialog {
+  border-color: #5c4a16;
+}
+
+.written {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 11px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.written div {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+.written pre {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--accent);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.notes {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-ask .dialog-buttons .muted {
+  margin-right: auto;
+}
+
+/* Narrow windows: the picture goes, the lists stay. */
+@media (max-width: 1240px) {
+  .ag-hosts-out {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

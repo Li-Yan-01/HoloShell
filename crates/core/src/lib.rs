@@ -1,6 +1,7 @@
 //! UI-independent core of HoloShell: host storage, SSH sessions, SFTP,
 //! remote monitoring and local shells.
 
+pub mod agent;
 pub mod cwd;
 pub mod edit;
 pub mod error;

@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
-import { api, type HostKeyPrompt } from "./api";
-import { alertDialog, confirmDialog, hostKeyDialog, localCityDialog } from "./dialogs";
-import { formatBytes, h, icon, iconButton, panelHeader } from "./dom";
+import { api, type AgentAsk, type AgentEntry, type HostKeyPrompt } from "./api";
+import { agentAskDialog, alertDialog, confirmDialog, hostKeyDialog, localCityDialog } from "./dialogs";
+import { copyText, formatBytes, h, icon, iconButton, panelHeader } from "./dom";
 import {
   localCity,
   localIp,
@@ -9,6 +9,7 @@ import {
   locateHosts,
   refreshLocation,
 } from "./location";
+import { activityLine, mountAgents } from "./panels/agents";
 import { mountFiles } from "./panels/files";
 import { mountHosts } from "./panels/hosts";
 import { mountMap } from "./panels/map";
@@ -21,20 +22,6 @@ const element = (id: string) => document.getElementById(id)!;
 
 /** Where the project lives: what the share button hands out. */
 const PROJECT_URL = "https://github.com/Li-Yan-01/HoloShell";
-
-async function copy(text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    // A webview that keeps the clipboard to itself still obeys the old command.
-    const field = h("textarea", { value: text, style: "position: fixed; opacity: 0" });
-    document.body.append(field);
-    field.select();
-    const copied = document.execCommand("copy");
-    field.remove();
-    if (!copied) throw new Error("clipboard refused");
-  }
-}
 
 /** The buttons at the two ends of the title bar. */
 function mountTopBar(start: HTMLElement, end: HTMLElement) {
@@ -61,7 +48,7 @@ function mountTopBar(start: HTMLElement, end: HTMLElement) {
   let restore = 0;
   const share = iconButton("share", "分享项目链接", async () => {
     try {
-      await copy(PROJECT_URL);
+      await copyText(PROJECT_URL);
       log("ok", `项目链接已复制：${PROJECT_URL}`);
       share.replaceChildren(icon("check"));
       share.title = "链接已复制";
@@ -75,9 +62,17 @@ function mountTopBar(start: HTMLElement, end: HTMLElement) {
       share.title = "分享项目链接";
     }, 1600);
   });
+  // HoloLink, over the workbench while it shows; its own close button puts it away too.
+  const agents = mountAgents(element("agents"));
+  const link = iconButton("agent", "智能体接入", () => agents.toggle());
+  document.addEventListener("agents-shown", (event) => {
+    const shown = (event as CustomEvent<boolean>).detail;
+    link.classList.toggle("active", shown);
+    link.setAttribute("aria-pressed", String(shown));
+  });
   // Each at the end of the title bar that is over its column.
   start.append(fold("sidebar-left", "side", "主机和链路"));
-  end.append(updateButton(), share, fold("sidebar", "tools", "文件和进程"));
+  end.append(updateButton(), link, share, fold("sidebar", "tools", "文件和进程"));
 }
 
 /** How often a newer version is looked for while the app stays open. */
@@ -282,6 +277,12 @@ async function start() {
   await listen<HostKeyPrompt>("hostkey-prompt", ({ payload }) => {
     const dismiss = hostKeyDialog(payload);
     setTimeout(dismiss, 90_000);
+  });
+
+  // What AI tools ask for and do is shown whether or not their panel is open.
+  await listen<AgentAsk>("agent-ask", ({ payload }) => agentAskDialog(payload));
+  await listen<AgentEntry>("agent-activity", ({ payload }) => {
+    log(payload.outcome === "done" ? "info" : "warn", activityLine(payload));
   });
 
   try {

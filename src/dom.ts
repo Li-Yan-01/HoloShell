@@ -67,6 +67,8 @@ const ICONS = {
   sidebar: "M4 5h16v14H4zM15 5v14",
   "sidebar-left": "M4 5h16v14H4zM9 5v14",
   update: "M7.5 17.5a4.5 4.5 0 0 1-.6-8.96A5.5 5.5 0 0 1 17.4 9.6a4 4 0 0 1-.4 7.9M12 12v8M9 17l3 3 3-3",
+  agent:
+    "M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M7 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM9.5 9.5h5v5h-5z",
   share: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
 };
 
@@ -150,4 +152,19 @@ export function popupMenu(
   }
   document.body.append(menu);
   setTimeout(() => window.addEventListener("click", () => menu.remove(), { once: true }));
+}
+
+/** Puts `text` on the clipboard; throws where the system does not let it. */
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // A webview that keeps the clipboard to itself still obeys the old command.
+    const field = h("textarea", { value: text, style: "position: fixed; opacity: 0" });
+    document.body.append(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    if (!copied) throw new Error("clipboard refused");
+  }
 }

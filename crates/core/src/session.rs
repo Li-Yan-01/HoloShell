@@ -116,6 +116,19 @@ impl client::Handler for Verifier {
     }
 }
 
+/// How a command went that was run to its end.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Ran {
+    pub stdout: String,
+    pub stderr: String,
+    /// `None` when it was stopped or the server did not say.
+    pub status: Option<u32>,
+    /// It wrote more than was kept.
+    pub truncated: bool,
+    /// It ran too long and was stopped.
+    pub timed_out: bool,
+}
+
 pub struct Session {
     handle: Handle<Verifier>,
     pub(crate) sftp: Mutex<Option<sftp::Cached>>,
@@ -218,6 +231,51 @@ impl Session {
         tokio::time::timeout(EXEC_TIMEOUT, run)
             .await
             .map_err(|_| Error::Timeout)?
+    }
+
+    /// Runs a command to its end and tells how it went: what it wrote, cut
+    /// at `limit` bytes, and the status it left with. One that runs past
+    /// `within` is stopped.
+    pub async fn run(&self, command: &str, limit: usize, within: Duration) -> Result<Ran> {
+        let mut channel = self.open_channel().await?;
+        channel.exec(true, command).await?;
+        let mut ran = Ran::default();
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut kept = 0;
+        let deadline = tokio::time::Instant::now() + within;
+        loop {
+            let message = match tokio::time::timeout_at(deadline, channel.wait()).await {
+                Ok(Some(message)) => message,
+                Ok(None) => break,
+                Err(_) => {
+                    ran.timed_out = true;
+                    // Without a terminal, closing the channel alone can leave it running.
+                    let _ = channel.signal(russh::Sig::KILL).await;
+                    let _ = channel.close().await;
+                    break;
+                }
+            };
+            let (into, data) = match message {
+                ChannelMsg::Data { data } => (&mut out, data),
+                ChannelMsg::ExtendedData { data, ext: 1 } => (&mut err, data),
+                ChannelMsg::ExitStatus { exit_status } => {
+                    ran.status = Some(exit_status);
+                    continue;
+                }
+                ChannelMsg::Failure => {
+                    return Err(Error::Other("服务器拒绝执行命令".into()));
+                }
+                _ => continue,
+            };
+            // Read on past the limit, so that the command is not held up.
+            let take = data.len().min(limit - kept);
+            ran.truncated |= take < data.len();
+            into.extend_from_slice(&data[..take]);
+            kept += take;
+        }
+        ran.stdout = String::from_utf8_lossy(&out).into_owned();
+        ran.stderr = String::from_utf8_lossy(&err).into_owned();
+        Ok(ran)
     }
 
     /// Working directories of this connection's shells, oldest first. `None`

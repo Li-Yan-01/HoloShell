@@ -252,6 +252,44 @@ async fn deleting_a_wide_and_deep_folder() {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a running sshd"]
+async fn a_command_run_to_its_end_tells_how_it_went() {
+    let dir = tempfile::tempdir().unwrap();
+    let session = connect_to("HS_TEST_PORT", dir.path()).await;
+    let minute = Duration::from_secs(60);
+
+    let ran = session
+        .run("echo out; echo err >&2; exit 3", 1000, minute)
+        .await
+        .unwrap();
+    assert_eq!((ran.stdout.as_str(), ran.stderr.as_str()), ("out\n", "err\n"));
+    assert_eq!(ran.status, Some(3));
+    assert!(!ran.truncated && !ran.timed_out);
+
+    // More than is kept: cut, and the command still ends.
+    let ran = session
+        .run("head -c 5000 /dev/zero | tr '\\0' a; echo done >&2", 1000, minute)
+        .await
+        .unwrap();
+    assert_eq!(ran.stdout.len() + ran.stderr.len(), 1000);
+    assert!(ran.truncated);
+    assert_eq!(ran.status, Some(0));
+
+    // One that runs too long is stopped, here and on the server.
+    let mark = format!("{}/still-there", env("HS_TEST_DIR"));
+    let started = std::time::Instant::now();
+    let ran = session
+        .run(&format!("sleep 3; touch {mark}"), 1000, Duration::from_millis(500))
+        .await
+        .unwrap();
+    assert!(ran.timed_out);
+    assert_eq!(ran.status, None);
+    assert!(started.elapsed() < Duration::from_secs(2));
+    tokio::time::sleep(Duration::from_secs(4)).await;
+    assert!(!std::path::Path::new(&mark).exists());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a running sshd"]
 async fn session_against_openssh() {
     let dir = tempfile::tempdir().unwrap();
     let prompts = Arc::new(AtomicUsize::new(0));

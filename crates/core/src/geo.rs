@@ -109,6 +109,10 @@ async fn fetch(client: &reqwest::Client, url: &str) -> Result<Vec<u8>> {
 
 fn client() -> Result<reqwest::Client> {
     // rustls is built without a default set of algorithms. An error means one is already set.
+    // It marks ring's set as deprecated for having no post-quantum key exchange. What goes
+    // over these connections is an address lookup and the list of releases, and the other
+    // set, aws-lc, is a second cryptography library of a few megabytes.
+    #[allow(deprecated)]
     let _ = rustls::crypto::ring::default_provider().install_default();
     // System HTTP proxies are skipped because SSH connections skip them too.
     reqwest::Client::builder()

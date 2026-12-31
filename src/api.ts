@@ -137,6 +137,59 @@ function progressChannel(onProgress: (p: Progress) => void) {
   return channel;
 }
 
+/** How far a host is open to AI tools. */
+export type AgentLevel = "closed" | "read" | "confirm" | "allow";
+
+/** One operation an AI tool asked for, and how it ended. */
+export interface AgentEntry {
+  /** Seconds since the Unix epoch. */
+  at: number;
+  client: string;
+  host: string | null;
+  action: string;
+  outcome: "done" | "failed" | "denied" | "refused";
+  detail: string | null;
+}
+
+export interface AgentTool {
+  id: string;
+  name: string;
+  /** The tool is on this computer. */
+  detected: boolean;
+  installed: boolean;
+  /** What is installed starts another copy of this app. */
+  stale: boolean;
+  path: string;
+}
+
+export interface AgentPanel {
+  listening: boolean;
+  levels: Record<string, AgentLevel>;
+  /** Newest last. */
+  activity: AgentEntry[];
+  tools: AgentTool[];
+  /** What starts the server, for a tool that is set up by hand. */
+  command: string;
+  args: string[];
+}
+
+export interface AgentPreview {
+  path: string;
+  snippet: string;
+  backup: string | null;
+}
+
+/** A change an AI tool wants to make on a host whose changes are asked about. */
+export interface AgentAsk {
+  id: number;
+  client: string;
+  host: string;
+  address: string;
+  action: string;
+  reason: string | null;
+  seconds: number;
+}
+
 export const api = {
   locateSelf: () => invoke<PublicLocation>("locate_self"),
 
@@ -186,6 +239,13 @@ export const api = {
   ) => invoke<string>("sftp_write_text", { hostId, path, ...file }),
   monitorSample: (hostId: string) =>
     invoke<Snapshot>("monitor_sample", { hostId }),
+
+  agentPanel: () => invoke<AgentPanel>("agent_panel"),
+  agentSetLevel: (hostId: string, level: AgentLevel) => invoke<void>("agent_set_level", { hostId, level }),
+  agentAnswer: (id: number, allow: boolean) => invoke<void>("agent_answer", { id, allow }),
+  agentToolPreview: (tool: string) => invoke<AgentPreview>("agent_tool_preview", { tool }),
+  agentToolInstall: (tool: string) => invoke<void>("agent_tool_install", { tool }),
+  agentToolRemove: (tool: string) => invoke<void>("agent_tool_remove", { tool }),
 
   /** The version of this app. */
   version: () => getVersion(),
