@@ -151,19 +151,30 @@ export interface AgentEntry {
   detail: string | null;
 }
 
+/** One thing that can be put into a tool: the MCP server or the skill. */
+export interface AgentPart {
+  installed: boolean;
+  /** What is installed is of another copy of this app. */
+  stale: boolean;
+  path: string;
+}
+
 export interface AgentTool {
   id: string;
   name: string;
   /** The tool is on this computer. */
   detected: boolean;
-  installed: boolean;
-  /** What is installed starts another copy of this app. */
-  stale: boolean;
-  path: string;
+  server: AgentPart;
+  /** `null`: the tool has no documented place for skills. */
+  skill: AgentPart | null;
 }
+
+export type AgentPartName = "server" | "skill";
 
 export interface AgentPanel {
   listening: boolean;
+  /** The user stopped everything AI tools do, for now. */
+  paused: boolean;
   levels: Record<string, AgentLevel>;
   /** Newest last. */
   activity: AgentEntry[];
@@ -188,6 +199,8 @@ export interface AgentAsk {
   action: string;
   reason: string | null;
   seconds: number;
+  /** It can be agreed to for the rest of the tool's session. */
+  rememberable: boolean;
 }
 
 export const api = {
@@ -242,10 +255,11 @@ export const api = {
 
   agentPanel: () => invoke<AgentPanel>("agent_panel"),
   agentSetLevel: (hostId: string, level: AgentLevel) => invoke<void>("agent_set_level", { hostId, level }),
-  agentAnswer: (id: number, allow: boolean) => invoke<void>("agent_answer", { id, allow }),
-  agentToolPreview: (tool: string) => invoke<AgentPreview>("agent_tool_preview", { tool }),
-  agentToolInstall: (tool: string) => invoke<void>("agent_tool_install", { tool }),
-  agentToolRemove: (tool: string) => invoke<void>("agent_tool_remove", { tool }),
+  agentSetPaused: (paused: boolean) => invoke<void>("agent_set_paused", { paused }),
+  agentAnswer: (id: number, allow: boolean, remember: boolean) => invoke<void>("agent_answer", { id, allow, remember }),
+  agentToolPreview: (tool: string, part: AgentPartName) => invoke<AgentPreview>("agent_tool_preview", { tool, part }),
+  agentToolInstall: (tool: string, part: AgentPartName) => invoke<void>("agent_tool_install", { tool, part }),
+  agentToolRemove: (tool: string, part: AgentPartName) => invoke<void>("agent_tool_remove", { tool, part }),
 
   /** The version of this app. */
   version: () => getVersion(),

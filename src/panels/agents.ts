@@ -2,7 +2,7 @@
 // installed, how far each host is open to them, and what they did.
 
 import { listen } from "@tauri-apps/api/event";
-import { api, type AgentEntry, type AgentLevel, type AgentPanel, type AgentTool, type Host } from "../api";
+import { api, type AgentEntry, type AgentLevel, type AgentPanel, type AgentPart, type AgentPartName, type AgentTool, type Host } from "../api";
 import { agentInstallDialog, alertDialog, confirmDialog } from "../dialogs";
 import { copyText, h, icon, iconButton, panelHeader } from "../dom";
 import { log, on, store } from "../store";
@@ -29,14 +29,23 @@ const GENERIC = "generic";
 
 const ROWS: Row[] = [
   { id: "claude-code", name: "Claude Code", code: "CC" },
+  { id: "claude-desktop", name: "Claude Desktop", code: "CD" },
+  { id: "codex", name: "Codex", code: "CX" },
+  { id: "cursor", name: "Cursor", code: "CU" },
+  { id: "qoder", name: "Qoder", code: "QO" },
   { id: GENERIC, name: "通用 Agent", code: "AG" },
-  { id: "claude-desktop", name: "Claude Desktop", code: "CD", later: true },
-  { id: "codex", name: "Codex", code: "CX", later: true },
-  { id: "cursor", name: "Cursor", code: "CU", later: true },
-  { id: "qoder", name: "Qoder", code: "QO", later: true },
   { id: "deepseek-harness", name: "DeepSeek Harness", code: "DS", later: true },
   { id: "workbuddy", name: "WorkBuddy", code: "WB", later: true },
 ];
+
+/** What is worth knowing about a tool before it is set up. */
+const NOTES: Record<string, string> = {
+  "claude-code": "配置写在你的用户目录，对所有项目生效。接入或卸载后要重启它。",
+  "claude-desktop": "接入或卸载后，要完全退出 Claude 再重新打开。",
+  codex: "写入 Codex 的用户配置。接入或卸载后要重启它。",
+  cursor: "写入 Cursor 的全局配置，对所有项目生效。",
+  qoder: "写的是 Qoder 命令行版的配置。IDE 版请在它的设置 → MCP 里粘贴「通用 Agent」的配置。",
+};
 
 const OPERATIONS: { name: string; does: string; changes?: boolean }[] = [
   { name: "hosts_list", does: "列出服务器" },
@@ -75,7 +84,9 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
 
   const status = h("span", { class: "ag-status mono" });
   const body = h("div", { class: "ag-body" });
-  const header = panelHeader("agent", "智能体接入", status, iconButton("close", "关闭", () => show(false)));
+  // Everything AI tools do, stopped with one click and let go on with another.
+  const pause = h("button", { type: "button", class: "button small", onclick: () => void setPaused(!data?.paused) });
+  const header = panelHeader("agent", "智能体接入", status, pause, iconButton("close", "关闭", () => show(false)));
   // After the title, not with the buttons at the far end.
   header.lastElementChild!.before(
     h("span", { class: "ag-tag mono" }, "HOLOLINK"),
@@ -85,7 +96,19 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
 
   const tool = (id: string): AgentTool | undefined => data?.tools.find((entry) => entry.id === id);
   const level = (host: Host): AgentLevel => data?.levels[host.id] ?? "closed";
-  const linked = (row: Row) => tool(row.id)?.installed ?? false;
+  const linked = (row: Row) => tool(row.id)?.server.installed ?? false;
+
+  async function setPaused(paused: boolean) {
+    if (!data) return;
+    try {
+      await api.agentSetPaused(paused);
+      data.paused = paused;
+      log(paused ? "warn" : "ok", paused ? "已暂停 AI 接入：恢复之前，AI 工具什么都不能做" : "已恢复 AI 接入");
+    } catch (error) {
+      alertDialog(paused ? "没能暂停" : "没能恢复", String(error));
+    }
+    render();
+  }
 
   async function refresh() {
     try {
@@ -103,7 +126,7 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
     if (row.later) return "后续版本";
     if (row.id === GENERIC) return "复制配置，手动接入";
     const found = tool(row.id);
-    if (found?.installed) return found.stale ? "已接入 · 需要更新" : "已接入";
+    if (found?.server.installed) return found.server.stale ? "已接入 · 需要更新" : "已接入";
     return found?.detected ? "已检测到 · 未接入" : "未检测到";
   }
 
@@ -156,10 +179,10 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
         h("strong", {}, row.name),
         h("span", { class: `mono ${on ? "ok-text" : "muted"}` }, row.id === GENERIC ? "手动接入" : on ? "已接入" : "未接入"),
       ),
-      h("div", { class: "ag-wire" }, h("span", { class: "muted mono" }, "MCP · stdio"), h("i", { class: on ? "flow" : "" })),
+      h("div", { class: "ag-wire" }, h("span", { class: "muted mono" }, "MCP · stdio"), h("i", { class: on && !data?.paused ? "flow" : "" })),
       h(
         "div",
-        { class: `ag-core${data?.listening ? "" : " off"}` },
+        { class: `ag-core${data?.listening && !data.paused ? "" : " off"}` },
         h("i", { class: "ring outer", "aria-hidden": "true" }),
         h("i", { class: "ring middle", "aria-hidden": "true" }),
         h("i", { class: "ring inner", "aria-hidden": "true" }),
@@ -172,7 +195,7 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
           h(
             "div",
             { class: `ag-out ${level(host)}` },
-            h("i", { class: "flow" }),
+            h("i", { class: data?.paused ? "" : "flow" }),
             h("div", {}, h("span", { class: "mono" }, host.name), h("span", { class: "mono lv" }, label(level(host)))),
           ),
         ),
@@ -184,24 +207,29 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
 
   // ---- what is installed in the tool ---------------------------------------
 
-  async function install(row: Row) {
+  const WHAT: Record<AgentPartName, string> = { server: "MCP 服务", skill: "Skill" };
+
+  async function install(row: Row, name: AgentPartName) {
     try {
-      const preview = await api.agentToolPreview(row.id);
-      if (!(await agentInstallDialog(row.name, preview))) return;
-      await api.agentToolInstall(row.id);
-      log("ok", `已接入 ${row.name}，重启它后生效`);
+      const preview = await api.agentToolPreview(row.id, name);
+      if (!(await agentInstallDialog(row.name, name, preview))) return;
+      await api.agentToolInstall(row.id, name);
+      log("ok", name === "server" ? `已接入 ${row.name}，重启它后生效` : `已给 ${row.name} 安装 Skill，重启它后生效`);
     } catch (error) {
-      alertDialog(`没能接入 ${row.name}`, String(error));
+      alertDialog(`没能写入 ${row.name} 的${WHAT[name]}`, String(error));
     }
     await refresh();
   }
 
-  async function uninstall(row: Row, found: AgentTool) {
-    const sure = await confirmDialog(`从 ${row.name} 卸载`, `将从 ${found.path} 里删掉 HoloShell 的条目，其余内容不动。`, "卸载");
-    if (!sure) return;
+  async function uninstall(row: Row, name: AgentPartName, found: AgentPart) {
+    const message =
+      name === "server"
+        ? `将从 ${found.path} 里删掉 HoloShell 的条目，其余内容不动。`
+        : `将删除 ${found.path}。`;
+    if (!(await confirmDialog(`从 ${row.name} 卸载${WHAT[name]}`, message, "卸载"))) return;
     try {
-      await api.agentToolRemove(row.id);
-      log("ok", `已从 ${row.name} 卸载`);
+      await api.agentToolRemove(row.id, name);
+      log("ok", `已从 ${row.name} 卸载${WHAT[name]}`);
     } catch (error) {
       alertDialog("没能卸载", String(error));
     }
@@ -218,32 +246,56 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
     );
   }
 
-  const soon = (name: string, where: string) =>
-    part(name, "后续版本", "muted", where, h("button", { type: "button", class: "button", disabled: true }, "尚未提供"));
+  const idle = (text: string) => h("button", { type: "button", class: "button", disabled: true }, text);
+  const soon = (name: string, where: string) => part(name, "后续版本", "muted", where, idle("尚未提供"));
+
+  /** A button that puts `text()` on the clipboard and says so for a moment. */
+  function copier(labelText: string, text: () => Promise<string> | string, look = "primary") {
+    const button = h("button", { type: "button", class: `button ${look}` }, labelText);
+    button.onclick = async () => {
+      let wanted = "";
+      try {
+        wanted = await text();
+        await copyText(wanted);
+        button.textContent = "已复制";
+        setTimeout(() => (button.textContent = labelText), 1600);
+      } catch (error) {
+        alertDialog("没能复制到剪贴板", wanted || String(error));
+      }
+    };
+    return button;
+  }
+
+  /** One of the two things in a tool this app sets up: what it is, how it stands, what can be done. */
+  function installed(row: Row, name: AgentPartName, found: AgentPart, where: string) {
+    const add = (text: string) => h("button", { type: "button", class: "button primary", onclick: () => void install(row, name) }, text);
+    const drop = h("button", { type: "button", class: "button", onclick: () => void uninstall(row, name, found) }, "卸载");
+    if (!found.installed) return part(WHAT[name], "未安装", "", where, add("安装"));
+    if (found.stale) return part(WHAT[name], "需要更新", "warn-text", where, add("更新"), drop);
+    return part(WHAT[name], "已安装", "ok-text", where, drop);
+  }
 
   function serverPart(row: Row) {
     if (row.id === GENERIC) {
       const settings = { mcpServers: { holoshell: { command: data?.command ?? "holoshell", args: data?.args ?? ["mcp"] } } };
-      const copy = h("button", { type: "button", class: "button primary" }, "复制配置");
-      copy.onclick = async () => {
-        try {
-          await copyText(JSON.stringify(settings, null, 2));
-          copy.textContent = "已复制";
-          setTimeout(() => (copy.textContent = "复制配置"), 1600);
-        } catch {
-          alertDialog("没能复制到剪贴板", JSON.stringify(settings, null, 2));
-        }
-      };
-      return part("MCP 服务", "手动", "info-text", `${settings.mcpServers.holoshell.command} ${settings.mcpServers.holoshell.args.join(" ")}`, copy);
+      const line = `${settings.mcpServers.holoshell.command} ${settings.mcpServers.holoshell.args.join(" ")}`;
+      return part("MCP 服务", "手动", "info-text", line, copier("复制配置", () => JSON.stringify(settings, null, 2)));
     }
     const found = tool(row.id);
-    if (!found) return soon("MCP 服务", "这个工具的自动接入还没有做");
-    const where = `${found.path} → mcpServers.holoshell`;
-    const add = (text: string) => h("button", { type: "button", class: "button primary", onclick: () => void install(row) }, text);
-    const drop = h("button", { type: "button", class: "button", onclick: () => void uninstall(row, found) }, "卸载");
-    if (!found.installed) return part("MCP 服务", "未安装", "", where, add("安装"));
-    if (found.stale) return part("MCP 服务", "需要更新", "warn-text", where, add("更新"), drop);
-    return part("MCP 服务", "已安装", "ok-text", where, drop);
+    if (!found) return soon("MCP 服务", "AI 通过它调用 HoloShell 的操作");
+    return installed(row, "server", found.server, found.server.path);
+  }
+
+  function skillPart(row: Row) {
+    const what = "一份说明，告诉 AI 什么时候、怎样用这些操作";
+    if (row.id === GENERIC) {
+      const text = async () => (await api.agentToolPreview(GENERIC, "skill")).snippet;
+      return part("Skill", "手动", "info-text", "复制后存成工具的 Skill 目录下的 holoshell/SKILL.md", copier("复制 Skill", text));
+    }
+    const found = tool(row.id);
+    if (!found) return soon("Skill", what);
+    if (!found.skill) return part("Skill", "不适用", "muted", "这个工具没有文档写明的 Skill 目录", idle("不适用"));
+    return installed(row, "skill", found.skill, found.skill.path);
   }
 
   function detail(row: Row) {
@@ -251,9 +303,7 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
       ? "这个工具的自动接入在后续版本提供。它如果支持 MCP，现在可以先用「通用 Agent」的配置手动接入。"
       : row.id === GENERIC
         ? "把这段配置粘贴到工具的 MCP 设置里：它用标准输入输出启动 HoloShell 自带的 MCP 服务。"
-        : tool(row.id)?.detected
-          ? "配置写在你的用户目录，对所有项目生效。接入或卸载后要重启它。"
-          : "没有在这台电脑上找到它。仍然可以写入配置，装好后即可使用。";
+        : `${tool(row.id)?.detected ? "" : "没有在这台电脑上找到它，仍然可以先写入配置。"}${NOTES[row.id] ?? ""}`;
     return h(
       "section",
       { class: "ag-box ag-detail", "aria-label": "接入组件" },
@@ -261,8 +311,8 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
       h(
         "div",
         { class: "ag-parts" },
-        row.later ? soon("MCP 服务", "AI 通过它调用 HoloShell 的操作") : serverPart(row),
-        soon("Skill", "一份说明，告诉 AI 什么时候、怎样用这些操作"),
+        serverPart(row),
+        skillPart(row),
         soon("插件", "把 MCP 服务和 Skill 打成一个包"),
       ),
       h("span", { class: "ag-label mono" }, "AI 可以调用的操作"),
@@ -371,8 +421,12 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
 
   function render() {
     if (root.hidden) return;
-    status.className = `ag-status mono ${data?.listening ? "on" : "off"}`;
-    status.textContent = data?.listening ? "网关运行中 · 仅本机" : "网关没有启动";
+    const paused = data?.paused ?? false;
+    status.className = `ag-status mono ${!data?.listening ? "off" : paused ? "paused" : "on"}`;
+    status.textContent = !data?.listening ? "网关没有启动" : paused ? "已暂停 · AI 什么都不能做" : "网关运行中 · 仅本机";
+    pause.textContent = paused ? "恢复" : "全部暂停";
+    pause.className = `button small ${paused ? "primary" : "danger"}`;
+    pause.hidden = !data;
     if (!data) {
       body.replaceChildren(h("div", { class: "empty" }, failed || "正在读取…"));
       return;

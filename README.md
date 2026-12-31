@@ -50,8 +50,11 @@ open it the first time.
 - **AI tools (HoloLink)**: lets AI coding tools work on the servers in the host list, through an MCP server
   that comes with the app (`holoshell mcp`). Every server is closed to them until you open it, to one of
   three levels: look only, changes after you approve each one, or changes without asking. Everything they
-  do is written down. Claude Code is set up from the panel; any other tool that speaks MCP can be given
-  the command by hand. The app has to be running
+  do is written down, and one button stops all of it. Claude Code, Claude Desktop, Codex, Cursor and
+  Qoder are set up from the panel; any other tool that speaks MCP can be given the command by hand. For
+  tools that run commands instead there is a command line (`holoshell hosts`, `exec`, `ls`, `cat`,
+  `write`, `upload`, `download`, `monitor`) and a skill that teaches a model to use it, installed from the
+  panel for Claude Code and Codex. The app has to be running
 
 ## Security
 

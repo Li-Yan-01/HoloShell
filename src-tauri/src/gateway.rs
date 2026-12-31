@@ -6,7 +6,7 @@
 //! host, asked about where the level says so, carried out over a connection
 //! the app makes, and written down. Passwords and keys stay in the app.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU64, Ordering};
@@ -88,8 +88,19 @@ pub struct Gateway {
     /// Zero until it listens.
     port: AtomicU16,
     sessions: tokio::sync::Mutex<HashMap<String, Own>>,
-    asks: Mutex<HashMap<u64, oneshot::Sender<bool>>>,
+    asks: Mutex<HashMap<u64, oneshot::Sender<Answer>>>,
     next_ask: AtomicU64,
+    /// Commands the user agreed to for the rest of a tool's session: not
+    /// asked about again there. Forgotten when the app ends.
+    agreed: Mutex<HashSet<String>>,
+}
+
+/// What the user said to one question.
+#[derive(Clone, Copy, Default)]
+struct Answer {
+    allow: bool,
+    /// And the same again in this session of the tool, without asking.
+    remember: bool,
 }
 
 impl Gateway {
@@ -105,6 +116,7 @@ impl Gateway {
             sessions: Default::default(),
             asks: Mutex::default(),
             next_ask: AtomicU64::default(),
+            agreed: Mutex::default(),
         })
     }
 
@@ -169,11 +181,33 @@ async fn serve(app: AppHandle) -> std::io::Result<()> {
     }
 }
 
+/// What is looked after while the app runs: connections nobody uses are
+/// closed, and the way in is kept this app's own.
 async fn put_away_idle(app: AppHandle) {
     loop {
-        tokio::time::sleep(Duration::from_secs(60)).await;
+        tokio::time::sleep(Duration::from_secs(15)).await;
         let state = app.state::<AppState>();
-        let mut sessions = state.agent.sessions.lock().await;
+        let gate = &state.agent;
+        // A second copy of the app, started later, writes its way in over
+        // this one's. Once that copy is gone, this one's is put back.
+        let written = Door::read(&gate.dir);
+        let mine = written
+            .as_ref()
+            .is_some_and(|door| agent::same_token(&door.token, &gate.token));
+        if !mine {
+            let answers = match written {
+                Some(door) => TcpStream::connect((Ipv4Addr::LOCALHOST, door.port)).await.is_ok(),
+                None => false,
+            };
+            if !answers {
+                let _ = Door {
+                    port: gate.port.load(Ordering::Relaxed),
+                    token: gate.token.clone(),
+                }
+                .write(&gate.dir);
+            }
+        }
+        let mut sessions = gate.sessions.lock().await;
         let idle: Vec<String> = sessions
             .iter()
             // Held by nobody else: no operation is running on it.
@@ -193,6 +227,9 @@ struct Request {
     token: String,
     /// The AI tool, as it names itself.
     client: String,
+    /// One run of the tool's server: what "this session" means to the user.
+    #[serde(default)]
+    session: Option<String>,
     op: String,
     #[serde(default)]
     args: Value,
@@ -282,8 +319,18 @@ async fn handle(app: &AppHandle, state: &AppState, request: &Request) -> Result<
     let gate = &state.agent;
     let (client, op, args) = (request.client.as_str(), request.op.as_str(), &request.args);
     let hosts = lock(&state.hosts).list().to_vec();
-    let levels = lock(&gate.policy).levels().clone();
+    let (levels, paused) = {
+        let policy = lock(&gate.policy);
+        (policy.levels().clone(), policy.paused())
+    };
     let level = |host: &Host| levels.get(&host.id).copied().unwrap_or_default();
+
+    if paused {
+        let why = "用户在 HoloShell 里暂停了 AI 接入，恢复之前什么都不能做";
+        let host = optional(args, "host");
+        gate.record(app, client, host, &describe(op, args), Outcome::Denied, Some(why.into()));
+        return Err(why.into());
+    }
 
     if op == "hosts_list" {
         let open: Vec<Value> = hosts
@@ -344,9 +391,25 @@ async fn handle(app: &AppHandle, state: &AppState, request: &Request) -> Result<
             )
         }
         Decision::Ask => {
-            let reason = optional(args, "reason").map(str::to_owned);
-            if !ask(app, gate, client, host, &action, reason).await {
-                return turned_away(Outcome::Refused, "用户没有允许这次操作");
+            // Only a command can be agreed to for a session: the same words
+            // do the same thing, where a file of the same name can hold anything.
+            let again = request
+                .session
+                .as_deref()
+                .filter(|_| op == "exec")
+                .map(|session| format!("{session}\n{}\n{action}", host.id));
+            let known = again
+                .as_ref()
+                .is_some_and(|key| lock(&gate.agreed).contains(key));
+            if !known {
+                let reason = optional(args, "reason").map(str::to_owned);
+                let answer = ask(app, gate, client, host, &action, reason, again.is_some()).await;
+                if !answer.allow {
+                    return turned_away(Outcome::Refused, "用户没有允许这次操作");
+                }
+                if let Some(key) = again.filter(|_| answer.remember) {
+                    lock(&gate.agreed).insert(key);
+                }
             }
         }
     }
@@ -375,6 +438,8 @@ struct Ask {
     /// What the AI tool says it is for: its own words, not checked.
     reason: Option<String>,
     seconds: u64,
+    /// The user can agree to it for the rest of the tool's session.
+    rememberable: bool,
 }
 
 async fn ask(
@@ -384,7 +449,8 @@ async fn ask(
     host: &Host,
     action: &str,
     reason: Option<String>,
-) -> bool {
+    rememberable: bool,
+) -> Answer {
     let id = gate.next_ask.fetch_add(1, Ordering::Relaxed);
     let (sender, receiver) = oneshot::channel();
     lock(&gate.asks).insert(id, sender);
@@ -398,19 +464,20 @@ async fn ask(
             action: action.to_owned(),
             reason,
             seconds: ASK_TIMEOUT.as_secs(),
+            rememberable,
         },
     );
     // The question is in the window: say so where the window is not in front.
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
     }
-    let agreed = sent.is_ok()
-        && matches!(
-            tokio::time::timeout(ASK_TIMEOUT, receiver).await,
-            Ok(Ok(true))
-        );
+    let answer = match tokio::time::timeout(ASK_TIMEOUT, receiver).await {
+        Ok(Ok(answer)) if sent.is_ok() => answer,
+        // Nobody answered, or nobody could be asked.
+        _ => Answer::default(),
+    };
     lock(&gate.asks).remove(&id);
-    agreed
+    answer
 }
 
 /// The user's own connection where there is one, else one made for AI tools.
@@ -619,6 +686,8 @@ async fn perform(
 pub struct Panel {
     /// AI tools can reach the app.
     listening: bool,
+    /// The user stopped everything for now.
+    paused: bool,
     /// The level of each host that is open, by its id.
     levels: HashMap<String, Level>,
     /// Newest last.
@@ -646,6 +715,7 @@ pub fn agent_panel(app: AppHandle, state: State<'_, AppState>) -> CommandResult<
     let program = program()?;
     let panel = Panel {
         listening: gate.port.load(Ordering::Relaxed) != 0,
+        paused: lock(&gate.policy).paused(),
         levels: lock(&gate.policy).levels().clone(),
         activity: lock(&gate.audit).recent().cloned().collect(),
         tools: integrations::tools(&home(&app)?, &program),
@@ -671,26 +741,43 @@ pub async fn agent_set_level(
     Ok(())
 }
 
+/// Stops, or lets go on, everything AI tools do. Questions that are open are
+/// answered with no.
 #[tauri::command]
-pub fn agent_answer(state: State<'_, AppState>, id: u64, allow: bool) {
+pub fn agent_set_paused(state: State<'_, AppState>, paused: bool) -> CommandResult<()> {
+    lock(&state.agent.policy).set_paused(paused).map_err(fail)?;
+    if paused {
+        for (_, sender) in lock(&state.agent.asks).drain() {
+            let _ = sender.send(Answer::default());
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn agent_answer(state: State<'_, AppState>, id: u64, allow: bool, remember: bool) {
     if let Some(sender) = lock(&state.agent.asks).remove(&id) {
-        let _ = sender.send(allow);
+        let _ = sender.send(Answer {
+            allow,
+            remember: allow && remember,
+        });
     }
 }
 
+/// `part` is `server` or `skill`: the two things that can be put into a tool.
 #[tauri::command]
-pub fn agent_tool_preview(app: AppHandle, tool: String) -> CommandResult<Preview> {
-    integrations::preview(&tool, &home(&app)?, &program()?)
+pub fn agent_tool_preview(app: AppHandle, tool: String, part: String) -> CommandResult<Preview> {
+    integrations::preview(&tool, &part, &home(&app)?, &program()?)
 }
 
 #[tauri::command]
-pub fn agent_tool_install(app: AppHandle, tool: String) -> CommandResult<()> {
-    integrations::install(&tool, &home(&app)?, &program()?)
+pub fn agent_tool_install(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
+    integrations::install(&tool, &part, &home(&app)?, &program()?)
 }
 
 #[tauri::command]
-pub fn agent_tool_remove(app: AppHandle, tool: String) -> CommandResult<()> {
-    integrations::remove(&tool, &home(&app)?)
+pub fn agent_tool_remove(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
+    integrations::remove(&tool, &part, &home(&app)?)
 }
 
 #[cfg(test)]

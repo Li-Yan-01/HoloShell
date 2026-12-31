@@ -59,6 +59,9 @@ impl Level {
 struct Stored {
     #[serde(default)]
     hosts: HashMap<String, Level>,
+    /// Nothing goes ahead, whatever the levels say, until the user lets it again.
+    #[serde(default)]
+    paused: bool,
 }
 
 /// The level of each host, by its id. A host that is not named is closed.
@@ -85,12 +88,26 @@ impl Policy {
         &self.stored.hosts
     }
 
+    pub fn paused(&self) -> bool {
+        self.stored.paused
+    }
+
+    /// Kept over a restart: what was stopped stays stopped until the user says otherwise.
+    pub fn set_paused(&mut self, paused: bool) -> Result<()> {
+        self.stored.paused = paused;
+        self.save()
+    }
+
     pub fn set(&mut self, host_id: &str, level: Level) -> Result<()> {
         if level == Level::Closed {
             self.stored.hosts.remove(host_id);
         } else {
             self.stored.hosts.insert(host_id.to_owned(), level);
         }
+        self.save()
+    }
+
+    fn save(&self) -> Result<()> {
         let text = serde_json::to_vec_pretty(&self.stored)?;
         if let Some(dir) = self.path.parent() {
             std::fs::create_dir_all(dir)?;
@@ -307,6 +324,32 @@ mod tests {
         assert_eq!(policy.level("a"), Level::Confirm);
         assert_eq!(policy.level("b"), Level::Closed);
         assert_eq!(policy.levels().len(), 1);
+    }
+
+    #[test]
+    fn a_pause_is_kept_and_leaves_the_levels_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        let mut policy = Policy::open(path.clone()).unwrap();
+        assert!(!policy.paused());
+        policy.set("a", Level::Allow).unwrap();
+        policy.set_paused(true).unwrap();
+
+        let mut policy = Policy::open(path.clone()).unwrap();
+        assert!(policy.paused());
+        assert_eq!(policy.level("a"), Level::Allow);
+        policy.set_paused(false).unwrap();
+        assert!(!Policy::open(path).unwrap().paused());
+    }
+
+    #[test]
+    fn a_file_from_before_the_pause_is_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        std::fs::write(&path, r#"{"hosts":{"a":"read"}}"#).unwrap();
+        let policy = Policy::open(path).unwrap();
+        assert!(!policy.paused());
+        assert_eq!(policy.level("a"), Level::Read);
     }
 
     #[test]

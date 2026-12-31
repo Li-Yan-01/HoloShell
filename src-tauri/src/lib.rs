@@ -1,5 +1,6 @@
 //! Tauri commands: the bridge between the web UI and `holoshell-core`.
 
+mod cli;
 mod gateway;
 mod integrations;
 mod mcp;
@@ -869,6 +870,7 @@ pub fn run() {
             gateway::agent_panel,
             gateway::agent_set_level,
             gateway::agent_answer,
+            gateway::agent_set_paused,
             gateway::agent_tool_preview,
             gateway::agent_tool_install,
             gateway::agent_tool_remove,
@@ -882,7 +884,28 @@ fn context() -> tauri::Context {
     tauri::generate_context!()
 }
 
-/// `holoshell mcp`: see `mcp.rs`.
-pub fn mcp(args: &[String]) -> i32 {
-    mcp::run(&context().config().identifier, args)
+/// What the program was started to do other than show its window: `mcp`, the
+/// server an AI tool starts, or one of the commands of `cli.rs`. Gives the
+/// status to end with, or `None` where the window is what is wanted.
+pub fn command_line(args: &[String]) -> Option<i32> {
+    let (client, rest) = match args {
+        [flag, name, rest @ ..] if flag == "--client" => (Some(name.as_str()), rest),
+        _ => (None, args),
+    };
+    let (command, rest) = rest.split_first()?;
+    let known = command == "mcp" || cli::COMMANDS.contains(&command.as_str());
+    if !known {
+        return None;
+    }
+    // Where the running app says how to reach it: its settings folder.
+    let identifier = context().config().identifier.clone();
+    let Some(dir) = dirs::config_dir().map(|dir| dir.join(identifier)) else {
+        eprintln!("holoshell: no settings folder on this system");
+        return Some(1);
+    };
+    Some(if command == "mcp" {
+        mcp::run(&dir, client, rest)
+    } else {
+        cli::run(&dir, client, command, rest)
+    })
 }

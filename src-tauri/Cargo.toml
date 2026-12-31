@@ -24,6 +24,8 @@ tauri = { version = "2.13.1", features = [] }
 tauri-plugin-dialog = "2.9.0"
 tauri-plugin-updater = "2.14.1"
 tokio = { version = "1.55.1", features = ["io-std", "io-util", "net", "rt", "sync", "time"] }
+# Codex keeps its settings in TOML. Already in the app by way of tauri.
+toml = "1"
 # Where the settings folder is, as tauri finds it, for the `mcp` command that runs without it.
 dirs = "7"
 
