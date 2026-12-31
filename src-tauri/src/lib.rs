@@ -720,8 +720,77 @@ fn sftp_cancel(state: State<'_, AppState>, transfer_id: String) {
     }
 }
 
+/// The menu bar of the Mac: the app's own menu and Window.
+///
+/// The commands of the usual Edit menu are kept, a level down in the app's
+/// menu: ⌘C, ⌘V and the like are shortcuts of menu items, and with the items
+/// gone they would do nothing in the terminal and the editor. Full screen and
+/// closing the window, from the View and File menus, are under Window.
+#[cfg(target_os = "macos")]
+fn menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{
+        AboutMetadata, Menu, PredefinedMenuItem as Item, Submenu, WINDOW_SUBMENU_ID,
+    };
+
+    let package = app.package_info();
+    let about = AboutMetadata {
+        name: Some(package.name.clone()),
+        version: Some(package.version.to_string()),
+        ..Default::default()
+    };
+    let edit = Submenu::with_items(
+        app,
+        "Edit",
+        true,
+        &[
+            &Item::undo(app, None)?,
+            &Item::redo(app, None)?,
+            &Item::separator(app)?,
+            &Item::cut(app, None)?,
+            &Item::copy(app, None)?,
+            &Item::paste(app, None)?,
+            &Item::select_all(app, None)?,
+        ],
+    )?;
+    let application = Submenu::with_items(
+        app,
+        package.name.clone(),
+        true,
+        &[
+            &Item::about(app, None, Some(about))?,
+            &Item::separator(app)?,
+            &edit,
+            &Item::separator(app)?,
+            &Item::services(app, None)?,
+            &Item::separator(app)?,
+            &Item::hide(app, None)?,
+            &Item::hide_others(app, None)?,
+            &Item::separator(app)?,
+            &Item::quit(app, None)?,
+        ],
+    )?;
+    // Under this name the system adds the list of windows to it.
+    let window = Submenu::with_id_and_items(
+        app,
+        WINDOW_SUBMENU_ID,
+        "Window",
+        true,
+        &[
+            &Item::minimize(app, None)?,
+            &Item::maximize(app, None)?,
+            &Item::fullscreen(app, None)?,
+            &Item::separator(app)?,
+            &Item::close_window(app, None)?,
+        ],
+    )?;
+    Menu::with_items(app, &[&application, &window])
+}
+
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder.menu(menu);
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
