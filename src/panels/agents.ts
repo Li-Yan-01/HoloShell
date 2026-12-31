@@ -16,16 +16,13 @@ const LEVELS: { id: AgentLevel; label: string; means: string }[] = [
 
 const label = (level: AgentLevel) => LEVELS.find((entry) => entry.id === level)!.label;
 
-/** A tool of the list: one this version sets up, or one that is to come. */
+/** A tool of the list. */
 interface Row {
   id: string;
   name: string;
   /** Two letters in a frame, in place of a logo. */
   code: string;
-  later?: boolean;
 }
-
-const GENERIC = "generic";
 
 const ROWS: Row[] = [
   { id: "claude-code", name: "Claude Code", code: "CC" },
@@ -33,9 +30,8 @@ const ROWS: Row[] = [
   { id: "codex", name: "Codex", code: "CX" },
   { id: "cursor", name: "Cursor", code: "CU" },
   { id: "qoder", name: "Qoder", code: "QO" },
-  { id: GENERIC, name: "通用 Agent", code: "AG" },
-  { id: "deepseek-harness", name: "DeepSeek Harness", code: "DS", later: true },
-  { id: "workbuddy", name: "WorkBuddy", code: "WB", later: true },
+  { id: "workbuddy", name: "WorkBuddy", code: "WB" },
+  { id: "deepseek-harness", name: "DeepSeek Harness", code: "DS" },
 ];
 
 /** What is worth knowing about a tool before it is set up. */
@@ -44,7 +40,9 @@ const NOTES: Record<string, string> = {
   "claude-desktop": "接入或卸载后，要完全退出 Claude 再重新打开。",
   codex: "写入 Codex 的用户配置。接入或卸载后要重启它。",
   cursor: "写入 Cursor 的全局配置，对所有项目生效。",
-  qoder: "写的是 Qoder 命令行版的配置。IDE 版请在它的设置 → MCP 里粘贴「通用 Agent」的配置。",
+  qoder: "写的是 Qoder 命令行版的配置。IDE 版请点「复制配置」，粘贴到它的设置 → MCP 里。",
+  workbuddy: "写入 WorkBuddy 的用户级 MCP 配置。保存后在它的「插件 → MCP 服务器」里查看状态。",
+  "deepseek-harness": "写入每个档案（profile）的 cordis.patch.yml。DeepSeek Harness 还在预览阶段，格式可能随它的版本变化。",
 };
 
 const OPERATIONS: { name: string; does: string; changes?: boolean }[] = [
@@ -96,7 +94,22 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
 
   const tool = (id: string): AgentTool | undefined => data?.tools.find((entry) => entry.id === id);
   const level = (host: Host): AgentLevel => data?.levels[host.id] ?? "closed";
-  const linked = (row: Row) => tool(row.id)?.server.installed ?? false;
+  /** In by the server alone or by the plugin, which holds the server. */
+  const linked = (row: Row) => {
+    const found = tool(row.id);
+    return (found?.server.installed || found?.plugin?.installed) ?? false;
+  };
+
+  async function setAutostart(autostart: boolean) {
+    if (!data) return;
+    try {
+      await api.agentSetAutostart(autostart);
+      data.autostart = autostart;
+    } catch (error) {
+      alertDialog("没能更改", String(error));
+    }
+    render();
+  }
 
   async function setPaused(paused: boolean) {
     if (!data) return;
@@ -123,9 +136,8 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
   // ---- the tools ----------------------------------------------------------
 
   function state(row: Row) {
-    if (row.later) return "后续版本";
-    if (row.id === GENERIC) return "复制配置，手动接入";
     const found = tool(row.id);
+    if (found?.plugin?.installed) return found.plugin.stale ? "已接入（插件）· 需要更新" : "已接入（插件）";
     if (found?.server.installed) return found.server.stale ? "已接入 · 需要更新" : "已接入";
     return found?.detected ? "已检测到 · 未接入" : "未检测到";
   }
@@ -144,7 +156,7 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
             "button",
             {
               type: "button",
-              class: `ag-tool${row.id === selected ? " selected" : ""}${linked(row) ? " linked" : ""}${row.later ? " later" : ""}`,
+              class: `ag-tool${row.id === selected ? " selected" : ""}${linked(row) ? " linked" : ""}`,
               "aria-pressed": String(row.id === selected),
               onclick: () => {
                 selected = row.id;
@@ -156,7 +168,17 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
           ),
         ),
       ),
-      h("p", { class: "ag-note muted" }, "没列出的工具，只要支持 MCP，都可以用「通用 Agent」接入。"),
+      h(
+        "label",
+        { class: "ag-switch", title: "关掉后，HoloShell 没开时 AI 工具的请求会直接失败" },
+        h("input", {
+          type: "checkbox",
+          checked: data?.autostart ?? true,
+          onchange: (event: Event) => void setAutostart((event.target as HTMLInputElement).checked),
+        }),
+        "HoloShell 没开时，AI 调用会在后台启动它",
+      ),
+      h("p", { class: "ag-note muted" }, "没列出的工具只要支持 MCP 也能接入，启动命令见 README。"),
     );
   }
 
@@ -165,7 +187,7 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
   function linkView(row: Row) {
     const open = store.hosts.filter((host) => level(host) !== "closed");
     const shown = open.slice(0, 4);
-    const on = row.id === GENERIC || linked(row);
+    const on = linked(row);
     return h(
       "div",
       { class: "ag-link" },
@@ -177,7 +199,7 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
         { class: "ag-node" },
         h("span", { class: "muted mono" }, "AI 工具"),
         h("strong", {}, row.name),
-        h("span", { class: `mono ${on ? "ok-text" : "muted"}` }, row.id === GENERIC ? "手动接入" : on ? "已接入" : "未接入"),
+        h("span", { class: `mono ${on ? "ok-text" : "muted"}` }, on ? "已接入" : "未接入"),
       ),
       h("div", { class: "ag-wire" }, h("span", { class: "muted mono" }, "MCP · stdio"), h("i", { class: on && !data?.paused ? "flow" : "" })),
       h(
@@ -207,14 +229,14 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
 
   // ---- what is installed in the tool ---------------------------------------
 
-  const WHAT: Record<AgentPartName, string> = { server: "MCP 服务", skill: "Skill" };
+  const WHAT: Record<AgentPartName, string> = { server: "MCP 服务", skill: "Skill", plugin: "插件" };
 
   async function install(row: Row, name: AgentPartName) {
     try {
       const preview = await api.agentToolPreview(row.id, name);
       if (!(await agentInstallDialog(row.name, name, preview))) return;
       await api.agentToolInstall(row.id, name);
-      log("ok", name === "server" ? `已接入 ${row.name}，重启它后生效` : `已给 ${row.name} 安装 Skill，重启它后生效`);
+      log("ok", name === "server" ? `已接入 ${row.name}，重启它后生效` : `已给 ${row.name} 安装${WHAT[name]}，重启它后生效`);
     } catch (error) {
       alertDialog(`没能写入 ${row.name} 的${WHAT[name]}`, String(error));
     }
@@ -222,10 +244,11 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
   }
 
   async function uninstall(row: Row, name: AgentPartName, found: AgentPart) {
-    const message =
-      name === "server"
-        ? `将从 ${found.path} 里删掉 HoloShell 的条目，其余内容不动。`
-        : `将删除 ${found.path}。`;
+    const message = {
+      server: `将从 ${found.path} 里删掉 HoloShell 的条目，其余内容不动。`,
+      skill: `将删除 ${found.path}。`,
+      plugin: `将用 ${row.name} 自己的命令移除插件，并删除 ${found.path}。`,
+    }[name];
     if (!(await confirmDialog(`从 ${row.name} 卸载${WHAT[name]}`, message, "卸载"))) return;
     try {
       await api.agentToolRemove(row.id, name);
@@ -247,7 +270,6 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
   }
 
   const idle = (text: string) => h("button", { type: "button", class: "button", disabled: true }, text);
-  const soon = (name: string, where: string) => part(name, "后续版本", "muted", where, idle("尚未提供"));
 
   /** A button that puts `text()` on the clipboard and says so for a moment. */
   function copier(labelText: string, text: () => Promise<string> | string, look = "primary") {
@@ -266,44 +288,42 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
     return button;
   }
 
-  /** One of the two things in a tool this app sets up: what it is, how it stands, what can be done. */
-  function installed(row: Row, name: AgentPartName, found: AgentPart, where: string) {
+  /** One of the things in a tool this app sets up: what it is, how it stands, what can be done. */
+  function installed(row: Row, name: AgentPartName, found: AgentPart, where: string, ...more: HTMLElement[]) {
+    // With the plugin in, the server and the skill are in it: not offered a second time.
+    if (name !== "plugin" && tool(row.id)?.plugin?.installed) {
+      return part(WHAT[name], "在插件里", "ok-text", "已随插件安装，不用单独安装", idle("已包含在插件里"));
+    }
     const add = (text: string) => h("button", { type: "button", class: "button primary", onclick: () => void install(row, name) }, text);
     const drop = h("button", { type: "button", class: "button", onclick: () => void uninstall(row, name, found) }, "卸载");
-    if (!found.installed) return part(WHAT[name], "未安装", "", where, add("安装"));
+    if (!found.installed) return part(WHAT[name], "未安装", "", where, add("安装"), ...more);
     if (found.stale) return part(WHAT[name], "需要更新", "warn-text", where, add("更新"), drop);
-    return part(WHAT[name], "已安装", "ok-text", where, drop);
+    return part(WHAT[name], "已安装", "ok-text", where, drop, ...more);
   }
 
   function serverPart(row: Row) {
-    if (row.id === GENERIC) {
-      const settings = { mcpServers: { holoshell: { command: data?.command ?? "holoshell", args: data?.args ?? ["mcp"] } } };
-      const line = `${settings.mcpServers.holoshell.command} ${settings.mcpServers.holoshell.args.join(" ")}`;
-      return part("MCP 服务", "手动", "info-text", line, copier("复制配置", () => JSON.stringify(settings, null, 2)));
-    }
     const found = tool(row.id);
-    if (!found) return soon("MCP 服务", "AI 通过它调用 HoloShell 的操作");
-    return installed(row, "server", found.server, found.server.path);
+    if (!found) return part("MCP 服务", "未知", "muted", "没有读到这个工具的状态", idle("不可用"));
+    // Qoder's IDE takes its servers in a settings page, not from a file.
+    const settings = { mcpServers: { holoshell: { command: data?.command ?? "holoshell", args: ["mcp", "--client", row.id] } } };
+    const byHand = row.id === "qoder" ? [copier("复制配置", () => JSON.stringify(settings, null, 2), "")] : [];
+    return installed(row, "server", found.server, found.server.path, ...byHand);
   }
 
   function skillPart(row: Row) {
-    const what = "一份说明，告诉 AI 什么时候、怎样用这些操作";
-    if (row.id === GENERIC) {
-      const text = async () => (await api.agentToolPreview(GENERIC, "skill")).snippet;
-      return part("Skill", "手动", "info-text", "复制后存成工具的 Skill 目录下的 holoshell/SKILL.md", copier("复制 Skill", text));
-    }
     const found = tool(row.id);
-    if (!found) return soon("Skill", what);
-    if (!found.skill) return part("Skill", "不适用", "muted", "这个工具没有文档写明的 Skill 目录", idle("不适用"));
+    if (!found?.skill) return part("Skill", "不适用", "muted", "这个工具没有文档写明的 Skill 目录", idle("不适用"));
     return installed(row, "skill", found.skill, found.skill.path);
   }
 
+  function pluginPart(row: Row) {
+    const found = tool(row.id);
+    if (!found?.plugin) return part("插件", "不适用", "muted", "这个工具没有本应用能做的插件", idle("不适用"));
+    return installed(row, "plugin", found.plugin, `${found.plugin.path}（MCP 服务和 Skill 合在一起）`);
+  }
+
   function detail(row: Row) {
-    const note = row.later
-      ? "这个工具的自动接入在后续版本提供。它如果支持 MCP，现在可以先用「通用 Agent」的配置手动接入。"
-      : row.id === GENERIC
-        ? "把这段配置粘贴到工具的 MCP 设置里：它用标准输入输出启动 HoloShell 自带的 MCP 服务。"
-        : `${tool(row.id)?.detected ? "" : "没有在这台电脑上找到它，仍然可以先写入配置。"}${NOTES[row.id] ?? ""}`;
+    const note = `${tool(row.id)?.detected ? "" : "没有在这台电脑上找到它。"}${NOTES[row.id] ?? ""}`;
     return h(
       "section",
       { class: "ag-box ag-detail", "aria-label": "接入组件" },
@@ -313,7 +333,7 @@ export function mountAgents(root: HTMLElement): { toggle(): boolean } {
         { class: "ag-parts" },
         serverPart(row),
         skillPart(row),
-        soon("插件", "把 MCP 服务和 Skill 打成一个包"),
+        pluginPart(row),
       ),
       h("span", { class: "ag-label mono" }, "AI 可以调用的操作"),
       h(

@@ -30,6 +30,7 @@ toml = "1"
 dirs = "7"
 
 [dev-dependencies]
+serde_yaml_ng = "0.10.0"
 tempfile = "3.27.0"
 tokio = { version = "1.55.1", features = ["macros", "rt"] }
 

@@ -121,7 +121,7 @@ pub fn run(dir: &Path, client: Option<&str>, command: &str, args: &[String]) -> 
         }
     };
     // No session: each command is a run of its own, so nothing is agreed to "for the session".
-    let reply = runtime.block_on(ask_app(dir, &client, None, op, args));
+    let reply = runtime.block_on(ask_app(dir, &client, None, op, args, true));
     if reply.ok {
         println!("{}", reply.text.trim_end());
         0

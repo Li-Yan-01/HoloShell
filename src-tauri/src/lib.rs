@@ -831,6 +831,13 @@ pub fn run() {
                 agent: gateway::Gateway::open(&dir)?,
             });
             gateway::start(app.handle().clone());
+            // Started by an AI tool that found the app closed: the window is
+            // put away, for the user to bring up when they want it.
+            if std::env::args().any(|arg| arg == "--background") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.minimize();
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -871,6 +878,7 @@ pub fn run() {
             gateway::agent_set_level,
             gateway::agent_answer,
             gateway::agent_set_paused,
+            gateway::agent_set_autostart,
             gateway::agent_tool_preview,
             gateway::agent_tool_install,
             gateway::agent_tool_remove,

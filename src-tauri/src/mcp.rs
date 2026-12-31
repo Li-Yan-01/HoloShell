@@ -146,22 +146,23 @@ fn tools() -> Value {
     ])
 }
 
-fn not_running() -> Reply {
+fn not_running(tried: bool) -> Reply {
     Reply {
         ok: false,
-        text: "HoloShell 没有在运行。请打开 HoloShell 后再试。".into(),
+        text: if tried {
+            "HoloShell 没有在运行，自动启动也没有成功。请手动打开 HoloShell 后再试。".into()
+        } else {
+            "HoloShell 没有在运行。请打开 HoloShell 后再试。".into()
+        },
     }
 }
 
-/// Hands one operation to the app and waits for how it went.
-pub async fn ask_app(dir: &Path, client: &str, session: Option<&str>, op: &str, args: Value) -> Reply {
-    let Some(door) = Door::read(dir) else {
-        return not_running();
-    };
-    let Ok(mut stream) = TcpStream::connect(("127.0.0.1", door.port)).await else {
-        return not_running();
-    };
-    let request = json!({ "token": door.token, "client": client, "session": session, "op": op, "args": args });
+/// Sends one request to the app; `None` where no app is listening.
+async fn exchange(dir: &Path, request: &Value) -> Option<Reply> {
+    let door = Door::read(dir)?;
+    let mut stream = TcpStream::connect(("127.0.0.1", door.port)).await.ok()?;
+    let mut request = request.clone();
+    request["token"] = json!(door.token);
     let mut line = serde_json::to_vec(&request).unwrap_or_default();
     line.push(b'\n');
     let mut reply = String::new();
@@ -169,18 +170,97 @@ pub async fn ask_app(dir: &Path, client: &str, session: Option<&str>, op: &str, 
         stream.write_all(&line).await?;
         stream.read_to_string(&mut reply).await
     };
-    match exchanged.await {
-        Ok(_) => serde_json::from_str(&reply).unwrap_or_else(|_| Reply {
-            ok: false,
-            // What listens there is not this app as it runs now.
-            text: "没有连上 HoloShell。请重新打开 HoloShell 后再试。".into(),
-        }),
-        Err(_) => not_running(),
+    exchanged.await.ok()?;
+    Some(serde_json::from_str(&reply).unwrap_or_else(|_| Reply {
+        ok: false,
+        // What listens there is not this app as it runs now.
+        text: "没有连上 HoloShell。请重新打开 HoloShell 后再试。".into(),
+    }))
+}
+
+/// Starts the app, out of the user's way: on a Mac hidden, elsewhere with
+/// its window put away. It is this same program, without `mcp`.
+fn launch() -> std::io::Result<()> {
+    use std::process::{Command, Stdio};
+    let program = std::env::current_exe()?;
+    // Only the app itself is started, never whatever else this code was built into.
+    if program.file_stem().is_none_or(|name| name != "holoshell") {
+        return Err(std::io::Error::other("not the app"));
     }
+    #[cfg(target_os = "macos")]
+    if let Some(bundle) = program
+        .ancestors()
+        .nth(3)
+        .filter(|bundle| bundle.extension().is_some_and(|kind| kind == "app"))
+    {
+        // -g: not brought to the front; -j: started hidden.
+        return Command::new("/usr/bin/open")
+            .args(["-g", "-j"])
+            .arg(bundle)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .map(|_| ());
+    }
+    Command::new(program)
+        .arg("--background")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+}
+
+/// One start at a time, however many calls find the app closed at once.
+static STARTING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// How long the app is given to come up.
+const START_WITHIN: std::time::Duration = std::time::Duration::from_secs(20);
+
+/// Whether an app is listening where the settings folder says.
+async fn listening(dir: &Path) -> bool {
+    match Door::read(dir) {
+        Some(door) => TcpStream::connect(("127.0.0.1", door.port)).await.is_ok(),
+        None => false,
+    }
+}
+
+/// Hands one operation to the app and waits for how it went. Where the app
+/// is not running and `may_start` allows, and the user has not turned that
+/// off, the app is started first.
+pub async fn ask_app(
+    dir: &Path,
+    client: &str,
+    session: Option<&str>,
+    op: &str,
+    args: Value,
+    may_start: bool,
+) -> Reply {
+    let request = json!({ "client": client, "session": session, "op": op, "args": args });
+    if let Some(reply) = exchange(dir, &request).await {
+        return reply;
+    }
+    let wanted = may_start
+        && holoshell_core::agent::Policy::open(dir.join("agents.json")).map_or(true, |policy| policy.autostart());
+    if !wanted {
+        return not_running(false);
+    }
+    {
+        let _one = STARTING.lock().await;
+        if !listening(dir).await && launch().is_ok() {
+            let until = tokio::time::Instant::now() + START_WITHIN;
+            while !listening(dir).await && tokio::time::Instant::now() < until {
+                tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+            }
+        }
+    }
+    exchange(dir, &request).await.unwrap_or_else(|| not_running(true))
 }
 
 struct Server {
     dir: PathBuf,
+    /// The app may be started when it is found closed.
+    may_start: bool,
     /// This run of the server, as the app tells runs apart.
     session: String,
     /// From `--client`, or what the tool calls itself when it says hello.
@@ -233,7 +313,8 @@ impl Server {
                     .is_some_and(|tools| tools.iter().any(|tool| tool["name"] == name));
                 if known {
                     let args = params.get("arguments").cloned().unwrap_or(json!({}));
-                    let reply = ask_app(&self.dir, &self.client(), Some(&self.session), name, args).await;
+                    let (client, session) = (self.client(), Some(self.session.as_str()));
+                    let reply = ask_app(&self.dir, &client, session, name, args, self.may_start).await;
                     Ok(json!({
                         "content": [{ "type": "text", "text": reply.text }],
                         "isError": !reply.ok,
@@ -309,6 +390,7 @@ pub fn run(dir: &Path, client: Option<&str>, args: &[String]) -> i32 {
     };
     let server = Arc::new(Server {
         dir: dir.to_owned(),
+        may_start: true,
         session: holoshell_core::agent::token(),
         named: given.is_some_and(|id| name_of(id).is_some()),
         client: Mutex::new(name),
@@ -335,6 +417,7 @@ mod tests {
     fn server() -> Server {
         Server {
             dir: PathBuf::from("/nowhere"),
+            may_start: false,
             session: "test".into(),
             client: Mutex::new("AI 工具".into()),
             named: false,

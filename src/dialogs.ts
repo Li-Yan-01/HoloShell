@@ -180,21 +180,31 @@ export function agentInstallDialog(tool: string, part: AgentPartName, preview: A
       modal.close();
       resolve(go);
     };
-    const skill = part === "skill";
-    const modal = dialog(skill ? `给 ${tool} 安装 Skill` : `接入 ${tool}`, () => finish(false), "agent-install");
+    const words = {
+      server: { title: `接入 ${tool}`, lead: "将写入的内容", undo: "可以随时在这里卸载，卸载只删掉上面新增的内容", go: "写入并接入" },
+      skill: { title: `给 ${tool} 安装 Skill`, lead: "将新建这个文件", undo: "可以随时在这里卸载，卸载就是删掉这个文件", go: "写入" },
+      plugin: {
+        title: `给 ${tool} 安装插件`,
+        lead: "将在这个文件夹里写入插件，再交给它自己的命令安装",
+        undo: "可以随时在这里卸载：用它自己的命令移除插件，再删掉这个文件夹",
+        go: "写入并安装",
+      },
+    }[part];
+    const modal = dialog(words.title, () => finish(false), "agent-install");
     const cancel = button("取消", () => finish(false));
     modal.body.append(
-      h("p", { class: "muted" }, skill ? "将新建这个文件" : "将写入的内容"),
+      h("p", { class: "muted" }, words.lead),
       h("div", { class: "written" }, h("div", { class: "mono" }, preview.path), h("pre", { class: "mono" }, preview.snippet)),
       h(
         "ul",
         { class: "notes" },
         preview.backup && h("li", {}, "原文件先备份为 ", h("span", { class: "mono" }, preview.backup)),
+        part === "plugin" && h("li", {}, "插件里已经有 MCP 服务和 Skill：单独装过的这两项会先卸载"),
         h("li", {}, "不写入任何密码、私钥或服务器地址"),
-        h("li", {}, skill ? "可以随时在这里卸载，卸载就是删掉这个文件" : "可以随时在这里卸载，卸载只删掉上面新增的内容"),
+        h("li", {}, words.undo),
         h("li", {}, `之后重启 ${tool} 才会生效`),
       ),
-      buttons(cancel, button(skill ? "写入" : "写入并接入", () => finish(true), "primary")),
+      buttons(cancel, button(words.go, () => finish(true), "primary")),
     );
     cancel.focus();
   });

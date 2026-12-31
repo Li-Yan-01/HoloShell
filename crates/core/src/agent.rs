@@ -55,13 +55,30 @@ impl Level {
     }
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 struct Stored {
     #[serde(default)]
     hosts: HashMap<String, Level>,
     /// Nothing goes ahead, whatever the levels say, until the user lets it again.
     #[serde(default)]
     paused: bool,
+    /// An AI tool that finds the app closed may start it, out of the way.
+    #[serde(default = "yes")]
+    autostart: bool,
+}
+
+fn yes() -> bool {
+    true
+}
+
+impl Default for Stored {
+    fn default() -> Self {
+        Self {
+            hosts: HashMap::new(),
+            paused: false,
+            autostart: true,
+        }
+    }
 }
 
 /// The level of each host, by its id. A host that is not named is closed.
@@ -95,6 +112,15 @@ impl Policy {
     /// Kept over a restart: what was stopped stays stopped until the user says otherwise.
     pub fn set_paused(&mut self, paused: bool) -> Result<()> {
         self.stored.paused = paused;
+        self.save()
+    }
+
+    pub fn autostart(&self) -> bool {
+        self.stored.autostart
+    }
+
+    pub fn set_autostart(&mut self, autostart: bool) -> Result<()> {
+        self.stored.autostart = autostart;
         self.save()
     }
 
@@ -349,6 +375,21 @@ mod tests {
         std::fs::write(&path, r#"{"hosts":{"a":"read"}}"#).unwrap();
         let policy = Policy::open(path).unwrap();
         assert!(!policy.paused());
+        // Starting the app for an AI tool is on unless it was turned off.
+        assert!(policy.autostart());
+        assert_eq!(policy.level("a"), Level::Read);
+    }
+
+    #[test]
+    fn starting_by_itself_can_be_turned_off_and_stays_off() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("agents.json");
+        let mut policy = Policy::open(path.clone()).unwrap();
+        assert!(policy.autostart());
+        policy.set_autostart(false).unwrap();
+        policy.set("a", Level::Read).unwrap();
+        let policy = Policy::open(path).unwrap();
+        assert!(!policy.autostart());
         assert_eq!(policy.level("a"), Level::Read);
     }
 

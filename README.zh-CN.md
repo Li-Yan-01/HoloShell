@@ -32,7 +32,14 @@
 - **监控**：CPU、内存、网络、硬盘、进程（服务器无需安装任何东西，目前仅支持 Linux）
 - **网络地图**：2D / 3D 点阵地球，连接与传输动画；双击节点直接连接
 - **更新**：有新版本时右上角出现更新按钮，点击后下载、核对签名、替换当前版本并重新启动
-- **智能体接入（HoloLink）**：让 AI 开发工具通过应用自带的 MCP 服务（`holoshell mcp`）操作主机列表里的服务器。每台服务器默认对 AI 关闭，由你逐台开放到三个级别之一：只读、每次改动先确认、直接放行；AI 做的每一步都有记录，一个按钮可以全部暂停。Claude Code、Claude Desktop、Codex、Cursor、Qoder 可在面板里一键接入，其他支持 MCP 的工具可以手动填入启动命令。给靠执行命令工作的工具另有命令行（`holoshell hosts`、`exec`、`ls`、`cat`、`write`、`upload`、`download`、`monitor`）和一份教模型使用它的 Skill，Claude Code 和 Codex 的 Skill 可在面板里安装。需要 HoloShell 处于运行状态
+- **智能体接入（HoloLink）**：让 AI 开发工具通过应用自带的 MCP 服务（`holoshell mcp`）操作主机列表里的服务器。每台服务器默认对 AI 关闭，由你逐台开放到三个级别之一：只读、每次改动先确认、直接放行；AI 做的每一步都有记录，一个按钮可以全部暂停。Claude Code、Claude Desktop、Codex、Cursor、Qoder、WorkBuddy、DeepSeek Harness 可在面板里一键接入；Claude Code 另有把 MCP 服务和 Skill 合在一起的插件。给靠执行命令工作的工具另有命令行（`holoshell hosts`、`exec`、`ls`、`cat`、`write`、`upload`、`download`、`monitor`）和一份教模型使用它的 Skill，Claude Code、Codex、DeepSeek Harness 的 Skill 可在面板里安装。AI 工具发现 HoloShell 没开时会在后台启动它，可在面板里关掉。
+  其他支持 MCP（标准输入输出方式）的工具，手动填入下面的启动命令即可，`--client` 后面换成它自己的名字（活动记录里用这个名字称呼它）：
+
+  ```json
+  { "mcpServers": { "holoshell": {
+      "command": "/Applications/HoloShell.app/Contents/MacOS/holoshell",
+      "args": ["mcp", "--client", "my-tool"] } } }
+  ```
 
 ## 安全
 

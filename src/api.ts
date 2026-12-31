@@ -167,14 +167,18 @@ export interface AgentTool {
   server: AgentPart;
   /** `null`: the tool has no documented place for skills. */
   skill: AgentPart | null;
+  /** `null`: no plugin this app can make for the tool. */
+  plugin: AgentPart | null;
 }
 
-export type AgentPartName = "server" | "skill";
+export type AgentPartName = "server" | "skill" | "plugin";
 
 export interface AgentPanel {
   listening: boolean;
   /** The user stopped everything AI tools do, for now. */
   paused: boolean;
+  /** An AI tool that finds the app closed may start it. */
+  autostart: boolean;
   levels: Record<string, AgentLevel>;
   /** Newest last. */
   activity: AgentEntry[];
@@ -256,6 +260,7 @@ export const api = {
   agentPanel: () => invoke<AgentPanel>("agent_panel"),
   agentSetLevel: (hostId: string, level: AgentLevel) => invoke<void>("agent_set_level", { hostId, level }),
   agentSetPaused: (paused: boolean) => invoke<void>("agent_set_paused", { paused }),
+  agentSetAutostart: (autostart: boolean) => invoke<void>("agent_set_autostart", { autostart }),
   agentAnswer: (id: number, allow: boolean, remember: boolean) => invoke<void>("agent_answer", { id, allow, remember }),
   agentToolPreview: (tool: string, part: AgentPartName) => invoke<AgentPreview>("agent_tool_preview", { tool, part }),
   agentToolInstall: (tool: string, part: AgentPartName) => invoke<void>("agent_tool_install", { tool, part }),

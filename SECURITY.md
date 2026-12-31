@@ -57,6 +57,9 @@ HoloShell 会用你的账号登录服务器，并能在上面执行命令、修�
   口令保存在仅本人可读的 `agent.json` 里。也就是说，安全边界是你的系统账户：
   以你的身份运行的其他程序同样能读到它。
 - 命令没有交互终端，默认最长运行 60 秒（上限 600 秒），输出和读取的文件各截断在约 200 KB。
+- **AI 工具发现 HoloShell 没开时会启动它**（macOS 上隐藏启动，其他系统最小化），默认开启，可在面板里关掉。
+  也就是说，退出 HoloShell 并不能让已接入的 AI 工具停下来：要停，用“全部暂停”（重启后仍然有效），
+  或者关掉这个开关。被启动的仍是同一个应用，开放级别、确认和记录照常生效。
 
 需要你清楚的风险：
 
@@ -75,9 +78,20 @@ HoloShell 会用你的账号登录服务器，并能在上面执行命令、修�
 | Codex | `~/.codex/config.toml` | `~/.agents/skills/holoshell/SKILL.md` |
 | Cursor | `~/.cursor/mcp.json` | 无 |
 | Qoder（命令行版） | `~/.qoder/settings.json` | 无 |
+| WorkBuddy | `~/.workbuddy/mcp.json` | 无 |
+| DeepSeek Harness | `~/.dsh/profiles/<档案>/cordis.patch.yml`，每个档案一份 | `~/.dsh/skills/holoshell/SKILL.md` |
 
 Codex 的设置是 TOML：按文本修改以保留注释和排版，改完后重新解析并与原内容比对，除这一项外有任何差异就放弃修改。
 设置文件里已有同名条目但写法不同（例如写成一行）时不会去动它，需要手动处理。
+
+DeepSeek Harness 的补丁文件是 YAML，里面有用户自己的条目、注释和 `!!js` 表达式：只在两种确定无疑的写法下
+（空列表 `[]`，或条目顶格书写的列表）按文本追加一段，前后各有一行标记注释；卸载时只删除两行标记之间的内容。
+该工具仍在预览阶段，格式变化后可能需要在它自己的设置里添加。
+
+Claude Code 的**插件**：在本应用的配置目录下写一个 `claude-plugin` 文件夹（一个只含本插件的 marketplace），
+然后执行 Claude Code 自己的两条命令 `claude plugin marketplace add <文件夹>` 和
+`claude plugin install holoshell@holoshell`，不直接改写它的内部文件。卸载时执行对应的移除命令并删除该文件夹。
+安装插件前，单独装过的 MCP 服务条目和 Skill 文件会先卸载，避免重复。
 
 `holoshell hosts`、`exec` 等命令行与 MCP 服务走同一个网关，受同样的开放级别、确认和记录约束。
 

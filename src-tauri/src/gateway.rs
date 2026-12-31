@@ -95,6 +95,15 @@ pub struct Gateway {
     agreed: Mutex<HashSet<String>>,
 }
 
+/// How things stand: see `Gateway::standing`.
+struct Standing {
+    listening: bool,
+    paused: bool,
+    autostart: bool,
+    levels: HashMap<String, Level>,
+    activity: Vec<Entry>,
+}
+
 /// What the user said to one question.
 #[derive(Clone, Copy, Default)]
 struct Answer {
@@ -132,13 +141,18 @@ impl Gateway {
     /// whether everything is stopped, the level of each open host and what
     /// was done lately. Each lock is taken once and let go before the next:
     /// a second look under one that is still held would never come back.
-    fn standing(&self) -> (bool, bool, HashMap<String, Level>, Vec<Entry>) {
-        let (paused, levels) = {
+    fn standing(&self) -> Standing {
+        let (paused, autostart, levels) = {
             let policy = lock(&self.policy);
-            (policy.paused(), policy.levels().clone())
+            (policy.paused(), policy.autostart(), policy.levels().clone())
         };
-        let activity = lock(&self.audit).recent().cloned().collect();
-        (self.port.load(Ordering::Relaxed) != 0, paused, levels, activity)
+        Standing {
+            listening: self.port.load(Ordering::Relaxed) != 0,
+            paused,
+            autostart,
+            levels,
+            activity: lock(&self.audit).recent().cloned().collect(),
+        }
     }
 
     /// A host that is deleted takes its level with it.
@@ -701,6 +715,8 @@ pub struct Panel {
     listening: bool,
     /// The user stopped everything for now.
     paused: bool,
+    /// An AI tool that finds the app closed may start it.
+    autostart: bool,
     /// The level of each host that is open, by its id.
     levels: HashMap<String, Level>,
     /// Newest last.
@@ -728,13 +744,14 @@ fn home(app: &AppHandle) -> CommandResult<PathBuf> {
 #[tauri::command]
 pub async fn agent_panel(app: AppHandle, state: State<'_, AppState>) -> CommandResult<Panel> {
     let program = program()?;
-    let (listening, paused, levels, activity) = state.agent.standing();
+    let now = state.agent.standing();
     Ok(Panel {
-        listening,
-        paused,
-        levels,
-        activity,
-        tools: integrations::tools(&home(&app)?, &program),
+        listening: now.listening,
+        paused: now.paused,
+        autostart: now.autostart,
+        levels: now.levels,
+        activity: now.activity,
+        tools: integrations::tools(&home(&app)?, &program, &state.agent.dir),
         args: integrations::arguments("agent"),
         command: program,
     })
@@ -769,6 +786,12 @@ pub async fn agent_set_paused(state: State<'_, AppState>, paused: bool) -> Comma
     Ok(())
 }
 
+/// Whether an AI tool that finds the app closed may start it.
+#[tauri::command]
+pub async fn agent_set_autostart(state: State<'_, AppState>, autostart: bool) -> CommandResult<()> {
+    lock(&state.agent.policy).set_autostart(autostart).map_err(fail)
+}
+
 #[tauri::command]
 pub fn agent_answer(state: State<'_, AppState>, id: u64, allow: bool, remember: bool) {
     if let Some(sender) = lock(&state.agent.asks).remove(&id) {
@@ -779,20 +802,35 @@ pub fn agent_answer(state: State<'_, AppState>, id: u64, allow: bool, remember: 
     }
 }
 
-/// `part` is `server` or `skill`: the two things that can be put into a tool.
+/// `part` is `server`, `skill` or `plugin`: the things that can be put into a tool.
 #[tauri::command]
-pub async fn agent_tool_preview(app: AppHandle, tool: String, part: String) -> CommandResult<Preview> {
-    integrations::preview(&tool, &part, &home(&app)?, &program()?)
+pub async fn agent_tool_preview(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: String,
+    part: String,
+) -> CommandResult<Preview> {
+    integrations::preview(&tool, &part, &home(&app)?, &program()?, &state.agent.dir)
 }
 
 #[tauri::command]
-pub async fn agent_tool_install(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
-    integrations::install(&tool, &part, &home(&app)?, &program()?)
+pub async fn agent_tool_install(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: String,
+    part: String,
+) -> CommandResult<()> {
+    integrations::install(&tool, &part, &home(&app)?, &program()?, &state.agent.dir)
 }
 
 #[tauri::command]
-pub async fn agent_tool_remove(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
-    integrations::remove(&tool, &part, &home(&app)?)
+pub async fn agent_tool_remove(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    tool: String,
+    part: String,
+) -> CommandResult<()> {
+    integrations::remove(&tool, &part, &home(&app)?, &state.agent.dir)
 }
 
 #[cfg(test)]
@@ -813,25 +851,27 @@ mod tests {
     fn how_things_stand_is_told_without_waiting_on_itself() {
         let dir = tempfile::tempdir().unwrap();
         let folder = dir.path().join("settings");
-        let (listening, paused, levels, activity) = within_a_second({
+        let now = within_a_second({
             let folder = folder.clone();
             move || Gateway::open(&folder).unwrap().standing()
         });
-        assert!(!listening && !paused && levels.is_empty() && activity.is_empty());
+        assert!(!now.listening && !now.paused && now.autostart);
+        assert!(now.levels.is_empty() && now.activity.is_empty());
 
-        let (listening, paused, levels, activity) = within_a_second(move || {
+        let now = within_a_second(move || {
             let gate = Gateway::open(&folder).unwrap();
             lock(&gate.policy).set("web", Level::Confirm).unwrap();
             lock(&gate.policy).set_paused(true).unwrap();
+            lock(&gate.policy).set_autostart(false).unwrap();
             lock(&gate.audit).record("Codex", Some("web"), "exec id", Outcome::Refused, None);
             gate.port.store(4000, Ordering::Relaxed);
             // Asked twice, as the panel does each time it is opened.
             gate.standing();
             gate.standing()
         });
-        assert!(listening && paused);
-        assert_eq!(levels.get("web"), Some(&Level::Confirm));
-        assert_eq!(activity.len(), 1);
+        assert!(now.listening && now.paused && !now.autostart);
+        assert_eq!(now.levels.get("web"), Some(&Level::Confirm));
+        assert_eq!(now.activity.len(), 1);
     }
 
     #[test]

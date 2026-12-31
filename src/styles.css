@@ -1828,8 +1828,26 @@ kbd {
   background: #10261f;
 }
 
-.ag-tool.later {
-  opacity: 0.62;
+/* Whether an AI tool may start the app: one line under the list. */
+.ag-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin: auto 8px 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.ag-switch input {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
 }
 
 .ag-code {
@@ -2298,7 +2316,11 @@ kbd {
 }
 
 .again input {
+  flex: none;
+  width: 14px;
+  height: 14px;
   margin: 0;
+  padding: 0;
   accent-color: var(--warn);
 }
 
