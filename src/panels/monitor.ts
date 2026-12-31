@@ -76,7 +76,7 @@ export function mountMonitor(stats: HTMLElement, processes: HTMLElement) {
   const os = h("div", { class: "os-line" });
   const rows = h("tbody");
   processes.append(
-    panelHeader("list", "系统及进程"),
+    panelHeader("list", "进程"),
     os,
     h(
       "div",

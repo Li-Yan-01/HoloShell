@@ -8,7 +8,7 @@
 开源的 SSH 终端工作台。核心用 Rust 编写（[russh](https://github.com/Eugeny/russh)），
 界面基于 [Tauri 2](https://tauri.app)、TypeScript 和 [xterm.js](https://xtermjs.org)。
 
-![工作台：地图、监控、主机列表、文件管理器和终端](docs/screenshots/workbench.png)
+![工作台：主机、链路、监控、终端、文件和进程](docs/screenshots/workbench.png)
 
 ![编辑器：带行号和语法着色的远程文件](docs/screenshots/editor.png)
 

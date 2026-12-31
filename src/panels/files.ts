@@ -169,7 +169,7 @@ export function mountFiles(root: HTMLElement) {
   }
 
   root.append(
-    panelHeader("folder", "文件管理器", hostName, search.toggle),
+    panelHeader("folder", "文件", hostName, search.toggle),
     h("div", { class: "path-bar" }, up, pathInput, refresh),
     search.bar,
     search.scan,

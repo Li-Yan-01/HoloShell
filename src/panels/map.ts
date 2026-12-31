@@ -178,7 +178,7 @@ export function mountMap(root: HTMLElement) {
   root.append(
     panelHeader(
       "globe",
-      "世界地图",
+      "链路",
       h(
         "button",
         { type: "button", class: "button small primary add-connection", onclick: () => hostForm() },

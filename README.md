@@ -11,7 +11,7 @@ the interface is built on [Tauri 2](https://tauri.app), TypeScript and [xterm.js
 
 The interface is in Chinese only for now.
 
-![The workbench: map, monitoring, host list, file manager and terminal](docs/screenshots/workbench.png)
+![The workbench: hosts, links, monitoring, terminal, files and processes](docs/screenshots/workbench.png)
 
 ![The editor: a remote file with line numbers and syntax colouring](docs/screenshots/editor.png)
 

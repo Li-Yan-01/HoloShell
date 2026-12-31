@@ -23,7 +23,7 @@ export function mountHosts(root: HTMLElement) {
   root.append(
     panelHeader(
       "server",
-      "主机列表",
+      "主机",
       iconButton("search", "搜索主机", toggleSearch),
       iconButton("plus", "添加主机", () => hostForm()),
     ),
