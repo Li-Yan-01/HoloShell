@@ -1,5 +1,6 @@
 // Typed wrappers around the Tauri commands in src-tauri/src/lib.rs.
 
+import { getVersion } from "@tauri-apps/api/app";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 export type AuthMethod =
@@ -186,6 +187,8 @@ export const api = {
   monitorSample: (hostId: string) =>
     invoke<Snapshot>("monitor_sample", { hostId }),
 
+  /** The version of this app. */
+  version: () => getVersion(),
   /** The version of a newer release, if one has been published. */
   checkUpdate: () => invoke<{ version: string } | null>("update_check"),
   /**

@@ -82,12 +82,28 @@ function mountTopBar(start: HTMLElement, end: HTMLElement) {
 
 /** How often a newer version is looked for while the app stays open. */
 const UPDATE_CHECK_EVERY = 6 * 60 * 60 * 1000;
+/** How soon it is looked for again when the releases could not be reached; twice as long each time. */
+const UPDATE_CHECK_AGAIN = 60 * 1000;
+/** Where the newer version found is kept, to be on offer from the first moment of the next start. */
+const UPDATE_FOUND = "updateFound";
+
+/** Whether version `a` comes after `b`, by their numbers: "0.1.10" after "0.1.9". */
+function comesAfter(a: string, b: string) {
+  const numbers = (version: string) => version.split("-")[0].split(".").map((part) => Number.parseInt(part, 10) || 0);
+  const [one, other] = [numbers(a), numbers(b)];
+  for (let i = 0; i < Math.max(one.length, other.length); i++) {
+    const difference = (one[i] ?? 0) - (other[i] ?? 0);
+    if (difference) return difference > 0;
+  }
+  return false;
+}
 
 /**
  * Appears once a newer version has been published: an icon like its
  * neighbours, a cloud with an arrow and a dot, in the accent colour. A click downloads the
  * version, puts it in place of this one and starts it; meanwhile the icon
- * gives way to how far the download is.
+ * gives way to how far the download is. It sits in the title bar, so it is
+ * there on the start screen as much as over the workbench.
  */
 function updateButton() {
   let version = "";
@@ -110,17 +126,50 @@ function updateButton() {
   }
   const offer = () => show(null, `更新到 ${version}`);
 
-  async function check() {
+  function found(newer: string) {
+    // Not while one is coming in: the icon is showing how far that is.
+    if (newer === version || button.disabled) return;
+    version = newer;
+    offer();
+    button.hidden = false;
+    log("info", `有新版本 ${version}，点右上角的按钮更新`);
+  }
+
+  /** What the last look found, on offer before the releases have answered again. */
+  async function remembered() {
+    const kept = localStorage.getItem(UPDATE_FOUND);
+    if (!kept) return;
     try {
-      const found = await api.checkUpdate();
-      if (!found || found.version === version) return;
-      version = found.version;
-      offer();
-      button.hidden = false;
-      log("info", `有新版本 ${version}，点右上角的按钮更新`);
+      // This app may be that version by now: it was installed.
+      if (comesAfter(kept, await api.version())) found(kept);
+      else localStorage.removeItem(UPDATE_FOUND);
     } catch {
-      // No network, or none to the releases: asked again later.
+      // Not offered on a guess.
     }
+  }
+
+  let failures = 0;
+  async function check() {
+    let again = UPDATE_CHECK_EVERY;
+    try {
+      const update = await api.checkUpdate();
+      failures = 0;
+      if (update) {
+        localStorage.setItem(UPDATE_FOUND, update.version);
+        found(update.version);
+      } else {
+        localStorage.removeItem(UPDATE_FOUND);
+        // What was remembered is gone from the releases. Left alone while it is being installed.
+        if (!button.disabled) {
+          version = "";
+          button.hidden = true;
+        }
+      }
+    } catch {
+      // No network, or none to the releases: asked again soon, not hours later.
+      again = Math.min(UPDATE_CHECK_EVERY, UPDATE_CHECK_AGAIN * 2 ** failures++);
+    }
+    setTimeout(check, again);
   }
 
   async function install() {
@@ -143,9 +192,8 @@ function updateButton() {
     button.disabled = false;
   }
 
-  // Not at once: the first seconds belong to the window and the host list.
-  setTimeout(check, 3000);
-  setInterval(check, UPDATE_CHECK_EVERY);
+  // At once, to be there on the start screen: first what is remembered, then what the releases say now.
+  void remembered().then(check);
   return button;
 }
 
