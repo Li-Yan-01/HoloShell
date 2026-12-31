@@ -128,6 +128,19 @@ impl Gateway {
         }
     }
 
+    /// How things stand, for the panel: whether AI tools can come in,
+    /// whether everything is stopped, the level of each open host and what
+    /// was done lately. Each lock is taken once and let go before the next:
+    /// a second look under one that is still held would never come back.
+    fn standing(&self) -> (bool, bool, HashMap<String, Level>, Vec<Entry>) {
+        let (paused, levels) = {
+            let policy = lock(&self.policy);
+            (policy.paused(), policy.levels().clone())
+        };
+        let activity = lock(&self.audit).recent().cloned().collect();
+        (self.port.load(Ordering::Relaxed) != 0, paused, levels, activity)
+    }
+
     /// A host that is deleted takes its level with it.
     pub fn close(&self, host_id: &str) {
         let _ = lock(&self.policy).set(host_id, Level::Closed);
@@ -709,20 +722,22 @@ fn home(app: &AppHandle) -> CommandResult<PathBuf> {
     app.path().home_dir().map_err(fail)
 }
 
+// These read and write files, some of them large: `async`, so that they run
+// off the thread the window lives on.
+
 #[tauri::command]
-pub fn agent_panel(app: AppHandle, state: State<'_, AppState>) -> CommandResult<Panel> {
-    let gate = &state.agent;
+pub async fn agent_panel(app: AppHandle, state: State<'_, AppState>) -> CommandResult<Panel> {
     let program = program()?;
-    let panel = Panel {
-        listening: gate.port.load(Ordering::Relaxed) != 0,
-        paused: lock(&gate.policy).paused(),
-        levels: lock(&gate.policy).levels().clone(),
-        activity: lock(&gate.audit).recent().cloned().collect(),
+    let (listening, paused, levels, activity) = state.agent.standing();
+    Ok(Panel {
+        listening,
+        paused,
+        levels,
+        activity,
         tools: integrations::tools(&home(&app)?, &program),
         args: integrations::arguments("agent"),
         command: program,
-    };
-    Ok(panel)
+    })
 }
 
 #[tauri::command]
@@ -744,7 +759,7 @@ pub async fn agent_set_level(
 /// Stops, or lets go on, everything AI tools do. Questions that are open are
 /// answered with no.
 #[tauri::command]
-pub fn agent_set_paused(state: State<'_, AppState>, paused: bool) -> CommandResult<()> {
+pub async fn agent_set_paused(state: State<'_, AppState>, paused: bool) -> CommandResult<()> {
     lock(&state.agent.policy).set_paused(paused).map_err(fail)?;
     if paused {
         for (_, sender) in lock(&state.agent.asks).drain() {
@@ -766,23 +781,58 @@ pub fn agent_answer(state: State<'_, AppState>, id: u64, allow: bool, remember: 
 
 /// `part` is `server` or `skill`: the two things that can be put into a tool.
 #[tauri::command]
-pub fn agent_tool_preview(app: AppHandle, tool: String, part: String) -> CommandResult<Preview> {
+pub async fn agent_tool_preview(app: AppHandle, tool: String, part: String) -> CommandResult<Preview> {
     integrations::preview(&tool, &part, &home(&app)?, &program()?)
 }
 
 #[tauri::command]
-pub fn agent_tool_install(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
+pub async fn agent_tool_install(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
     integrations::install(&tool, &part, &home(&app)?, &program()?)
 }
 
 #[tauri::command]
-pub fn agent_tool_remove(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
+pub async fn agent_tool_remove(app: AppHandle, tool: String, part: String) -> CommandResult<()> {
     integrations::remove(&tool, &part, &home(&app)?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Run on a thread of its own and given a second: a lock taken twice
+    /// would wait for ever, and a test that waits for ever tells nobody.
+    fn within_a_second<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+        let (send, receive) = std::sync::mpsc::channel();
+        std::thread::spawn(move || send.send(work()));
+        receive
+            .recv_timeout(Duration::from_secs(1))
+            .expect("still waiting after a second: a lock is held twice")
+    }
+
+    #[test]
+    fn how_things_stand_is_told_without_waiting_on_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("settings");
+        let (listening, paused, levels, activity) = within_a_second({
+            let folder = folder.clone();
+            move || Gateway::open(&folder).unwrap().standing()
+        });
+        assert!(!listening && !paused && levels.is_empty() && activity.is_empty());
+
+        let (listening, paused, levels, activity) = within_a_second(move || {
+            let gate = Gateway::open(&folder).unwrap();
+            lock(&gate.policy).set("web", Level::Confirm).unwrap();
+            lock(&gate.policy).set_paused(true).unwrap();
+            lock(&gate.audit).record("Codex", Some("web"), "exec id", Outcome::Refused, None);
+            gate.port.store(4000, Ordering::Relaxed);
+            // Asked twice, as the panel does each time it is opened.
+            gate.standing();
+            gate.standing()
+        });
+        assert!(listening && paused);
+        assert_eq!(levels.get("web"), Some(&Level::Confirm));
+        assert_eq!(activity.len(), 1);
+    }
 
     #[test]
     fn text_for_the_shell_is_quoted() {

@@ -566,10 +566,21 @@ pub fn remove(tool: &str, part: &str, home: &Path) -> CommandResult<()> {
         }
         Format::Toml => toml_without_server(&before)?,
     };
-    match after {
-        Some(after) => replace(&path, &after),
-        None => Ok(()),
+    let Some(after) = after else {
+        return Ok(());
+    };
+    // No copy of an earlier file: this app made the file, and with its entry
+    // gone nothing is in it. Then the file goes too, and the folder if it is
+    // empty, so that a tool that is not there does not look as if it were.
+    let made_here = !backup_of(&path).exists() && matches!(after.trim(), "" | "{}");
+    if !made_here {
+        return replace(&path, &after);
     }
+    std::fs::remove_file(&path).map_err(fail)?;
+    if let Some(folder) = path.parent().filter(|folder| *folder != home) {
+        let _ = std::fs::remove_dir(folder);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -686,8 +697,12 @@ mod tests {
             let found = tool(home.path(), id);
             assert!(found.server.installed && !found.server.stale, "{id}");
             remove(id, "server", home.path()).unwrap();
-            assert!(!tool(home.path(), id).server.installed, "{id}");
+            // Nothing is left of what was made: neither the file nor a sign of the tool.
+            let found = tool(home.path(), id);
+            assert!(!found.server.installed && !found.detected, "{id}");
+            assert!(!(spec(id).unwrap().settings)(home.path()).exists(), "{id}");
         }
+        assert!(home.path().exists());
         assert!(install("another-tool", "server", home.path(), PROGRAM).is_err());
     }
 
