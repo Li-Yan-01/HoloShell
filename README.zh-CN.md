@@ -12,6 +12,8 @@
 
 ![编辑器：带行号和语法着色的远程文件](docs/screenshots/editor.png)
 
+![智能体接入（HoloLink）：已接入的 AI 工具、每台服务器的开放级别和活动记录](docs/screenshots/hololink.png)
+
 截图里的服务器、地址和数据都是演示用的虚构内容。
 
 ## 下载

@@ -15,6 +15,8 @@ The interface is in Chinese only for now.
 
 ![The editor: a remote file with line numbers and syntax colouring](docs/screenshots/editor.png)
 
+![AI tools (HoloLink): the tools set up, how far each server is open to them, and what they did](docs/screenshots/hololink.png)
+
 The servers, addresses and figures in the screenshots are made up for the demonstration.
 
 ## Download
