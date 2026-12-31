@@ -15,7 +15,7 @@ import { mountHosts } from "./panels/hosts";
 import { mountMap } from "./panels/map";
 import { mountMonitor } from "./panels/monitor";
 import { mountTerminals } from "./panels/terminals";
-import { connectedHosts, log, on, reloadHosts, store } from "./store";
+import { connectedHosts, hostById, hostState, log, on, reloadHosts, store } from "./store";
 import "./styles.css";
 
 const element = (id: string) => document.getElementById(id)!;
@@ -229,11 +229,41 @@ function activity() {
     const target = event.target as Node;
     if (!popup.hidden && !popup.contains(target) && !ticker.contains(target)) show(false);
   });
-  on(["log"], () => {
+  /** How long what happened stays on the line before it names the connection in front again. */
+  const EVENT_STAYS = 8000;
+  let back = 0;
+  /** The latest of what happened, with its time. */
+  function happened() {
     const entry = store.log[0];
     ticker.firstElementChild!.textContent = entry ? `${clock(entry.time)} ` : "";
     latest.textContent = entry?.text ?? "";
     latest.className = entry ? `${entry.level}-text` : "";
+  }
+  /**
+   * The connection in front and how it stands. This is what the line says at
+   * rest: after an event about another host it would otherwise go on naming
+   * that one, whichever the user has moved to.
+   */
+  function inFront() {
+    clearTimeout(back);
+    back = 0;
+    const host = hostById(store.activeId);
+    if (!host) return happened();
+    const status = hostState(host.id).status;
+    const stands = { idle: "未连接", connecting: "正在连接…", connected: "已连接", failed: "连接失败" }[status];
+    ticker.firstElementChild!.textContent = "";
+    latest.textContent = `${host.name} ${stands}`;
+    latest.className = { idle: "muted", connecting: "info-text", connected: "ok-text", failed: "error-text" }[status];
+  }
+  on(["active"], inFront);
+  // Only while the line is at rest: an event is not cut short by what it is about.
+  on(["status"], () => {
+    if (!back) inFront();
+  });
+  on(["log"], () => {
+    happened();
+    clearTimeout(back);
+    back = window.setTimeout(inFront, EVENT_STAYS);
     list.replaceChildren(
       ...store.log.map((line) =>
         h(
