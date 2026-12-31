@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
-import type { HostKeyPrompt } from "./api";
-import { alertDialog, hostKeyDialog, localCityDialog } from "./dialogs";
-import { h, icon, iconButton, panelHeader } from "./dom";
+import { api, type HostKeyPrompt } from "./api";
+import { alertDialog, confirmDialog, hostKeyDialog, localCityDialog } from "./dialogs";
+import { formatBytes, h, icon, iconButton, panelHeader } from "./dom";
 import {
   localCity,
   localIp,
@@ -69,7 +69,57 @@ function mountTopBar(root: HTMLElement) {
       share.title = "分享项目链接";
     }, 1600);
   });
-  root.append(share, fold);
+  root.append(updateButton(), share, fold);
+}
+
+/** How often a newer version is looked for while the app stays open. */
+const UPDATE_CHECK_EVERY = 6 * 60 * 60 * 1000;
+
+/**
+ * Appears once a newer version has been published. A click downloads it, puts
+ * it in place of this one and starts it.
+ */
+function updateButton() {
+  const label = h("span", {});
+  const button = h("button", { type: "button", class: "button small primary update", hidden: true }, icon("download"), label);
+  let version = "";
+  const offer = () => (label.textContent = `更新 ${version}`);
+
+  async function check() {
+    try {
+      const found = await api.checkUpdate();
+      if (!found || found.version === version) return;
+      version = found.version;
+      offer();
+      button.title = `下载并安装 HoloShell ${version}`;
+      button.hidden = false;
+      log("info", `有新版本 ${version}，点右上角的按钮更新`);
+    } catch {
+      // No network, or none to the releases: asked again later.
+    }
+  }
+
+  button.onclick = async () => {
+    const open = connectedHosts().length;
+    const ends = open ? `${open} 个连接会断开，未保存的编辑会丢失。` : "";
+    const message = `将下载 HoloShell ${version} 并替换当前版本，完成后应用会重新启动。${ends}`;
+    if (!(await confirmDialog(`更新到 ${version}`, message, "下载并安装", "primary"))) return;
+    button.disabled = true;
+    try {
+      await api.installUpdate(({ done, total }) => {
+        label.textContent = !total ? `下载 ${formatBytes(done)}` : done < total ? `下载 ${Math.floor((done / total) * 100)}%` : "正在安装…";
+      });
+    } catch (error) {
+      alertDialog("更新没有完成", String(error));
+      offer();
+    }
+    button.disabled = false;
+  };
+
+  // Not at once: the first seconds belong to the window and the host list.
+  setTimeout(check, 3000);
+  setInterval(check, UPDATE_CHECK_EVERY);
+  return button;
 }
 
 /**

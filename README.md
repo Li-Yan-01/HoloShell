@@ -45,6 +45,8 @@ open it the first time.
 - **Monitoring**: CPU, memory, network, disk and processes (nothing to install on the server; Linux only for now)
 - **Network map**: a 2D map or 3D globe drawn in dots, with animations for connections and transfers;
   double-click a node to connect
+- **Updates**: when a newer version is out, an update button appears at the top right; a click downloads it,
+  checks its signature, puts it in place of the running version and restarts
 
 ## Security
 
@@ -61,6 +63,8 @@ How to report a vulnerability, what the program does on a server and what it sen
   [ipip.net](https://www.ipip.net) as a fallback) for the IP and then [ipwho.is](https://ipwhois.io) for the
   coordinates, so these services see your public IP.
   Choosing a fixed city in the status bar stops the lookups for this computer (not those for servers)
+- After starting, and every six hours from then on, the app asks GitHub whether there is a newer version. An
+  update is downloaded only when its button is clicked, and installed only if it carries this project's signature
 
 ## Building
 
@@ -110,6 +114,12 @@ git push origin v0.1.0
 
 A tag with a hyphen (such as `v0.2.0-beta.1`) is published as a pre-release. The release notes start with
 `.github/release-notes.md`.
+
+Each release also carries what installed copies update themselves from: the update packages and `latest.json`,
+which lists them. The packages are signed with the private key in the repository secret
+`TAURI_SIGNING_PRIVATE_KEY`, and the app installs only updates with that signature; without the secret the
+workflow fails. If the key is lost, installed copies can no longer be updated and have to be reinstalled by
+hand. `npm run tauri build` on your own machine makes no update packages.
 
 ## Testing
 

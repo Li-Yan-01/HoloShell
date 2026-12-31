@@ -78,7 +78,7 @@
 | style-mod | 4.1.5 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 
-## 核心与外壳（Rust，543 个）
+## 核心与外壳（Rust，559 个）
 
 | 名称 | 版本 | 许可证 |
 | --- | --- | --- |
@@ -135,6 +135,7 @@
 | combine | 4.6.10 | MIT |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |
+| constant_time_eq | 0.6.2 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
 | cookie | 0.18.4 | MIT OR Apache-2.0 |
 | core_detect | 1.0.0 | MIT/Apache-2.0 |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 |
@@ -201,6 +202,7 @@
 | fiat-crypto | 0.3.0 | MIT OR Apache-2.0 OR BSD-1-Clause |
 | field-offset | 0.3.8 | MIT OR Apache-2.0 |
 | filedescriptor | 0.8.3 | MIT |
+| filetime | 0.2.30 | MIT/Apache-2.0 |
 | flate2 | 1.2.0 | MIT OR Apache-2.0 |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foldhash | 0.2.0 | Zlib |
@@ -310,6 +312,7 @@
 | memchr | 2.8.4 | Unlicense OR MIT |
 | memoffset | 0.9.1 | MIT |
 | mime | 0.3.18 | MIT OR Apache-2.0 |
+| minisign-verify | 0.3.2 | MIT |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 |
 | mio | 1.2.6 | MIT |
@@ -349,6 +352,7 @@
 | objc2-exception-helper | 0.1.1 | Zlib OR Apache-2.0 OR MIT |
 | objc2-foundation | 0.3.2 | MIT |
 | objc2-io-surface | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
+| objc2-osa-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-quartz-core | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-ui-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-uniform-type-identifiers | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
@@ -358,6 +362,7 @@
 | openssl-probe | 0.2.2 | MIT OR Apache-2.0 |
 | option-ext | 0.2.0 | MPL-2.0 |
 | ordered-stream | 0.2.1 | MIT OR Apache-2.0 |
+| osakit | 0.3.1 | MIT OR Apache-2.0 |
 | p256 | 0.14.0 | Apache-2.0 OR MIT |
 | p384 | 0.14.0 | Apache-2.0 OR MIT |
 | p521 | 0.14.1 | Apache-2.0 OR MIT |
@@ -489,13 +494,17 @@
 | syn | 3.0.12 | MIT OR Apache-2.0 |
 | sync_wrapper | 1.0.3 | Apache-2.0 |
 | synstructure | 0.14.0 | MIT |
+| system-configuration | 0.8.0 | MIT OR Apache-2.0 |
+| system-configuration-sys | 0.6.0 | MIT OR Apache-2.0 |
 | tao | 0.38.0 | Apache-2.0 |
 | tao-macros | 0.1.4 | MIT OR Apache-2.0 |
+| tar | 0.4.47 | MIT OR Apache-2.0 |
 | tauri | 2.13.1 | Apache-2.0 OR MIT |
 | tauri-codegen | 2.8.1 | Apache-2.0 OR MIT |
 | tauri-macros | 2.8.1 | Apache-2.0 OR MIT |
 | tauri-plugin-dialog | 2.9.0 | Apache-2.0 OR MIT |
 | tauri-plugin-fs | 2.8.0 | Apache-2.0 OR MIT |
+| tauri-plugin-updater | 2.14.1 | Apache-2.0 OR MIT |
 | tauri-runtime | 2.13.1 | Apache-2.0 OR MIT |
 | tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT |
 | tauri-utils | 2.11.1 | Apache-2.0 OR MIT |
@@ -527,6 +536,7 @@
 | tracing-core | 0.1.37 | MIT |
 | tray-icon | 0.27.0 | MIT OR Apache-2.0 |
 | try-lock | 0.2.5 | MIT |
+| typed-path | 0.13.0 | MIT OR Apache-2.0 |
 | typeid | 1.0.3 | MIT OR Apache-2.0 |
 | typenum | 1.20.1 | MIT OR Apache-2.0 |
 | uds_windows | 1.2.1 | MIT |
@@ -589,7 +599,10 @@
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
 | windows-native-keyring-store | 1.1.0 | MIT OR Apache-2.0 |
 | windows-numerics | 0.3.1 | MIT OR Apache-2.0 |
+| windows-registry | 0.101.0 | MIT OR Apache-2.0 |
+| windows-result | 0.101.0 | MIT OR Apache-2.0 |
 | windows-result | 0.4.1 | MIT OR Apache-2.0 |
+| windows-strings | 0.101.0 | MIT OR Apache-2.0 |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 |
 | windows-sys | 0.101.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.45.0 | MIT OR Apache-2.0 |
@@ -607,6 +620,7 @@
 | wry | 0.58.2 | Apache-2.0 OR MIT |
 | x11 | 2.21.0 | MIT |
 | x11-dl | 2.21.0 | MIT |
+| xattr | 1.7.0 | MIT OR Apache-2.0 |
 | yoke | 0.8.4 | Unicode-3.0 |
 | yoke-derive | 0.8.4 | Unicode-3.0 |
 | zbus | 6.11.0 | MIT |
@@ -617,9 +631,11 @@
 | zerofrom | 0.1.8 | Unicode-3.0 |
 | zerofrom-derive | 0.1.8 | Unicode-3.0 |
 | zeroize | 1.9.2 | Apache-2.0 OR MIT |
+| zeroize_derive | 1.5.0 | Apache-2.0 OR MIT |
 | zerotrie | 0.2.5 | Unicode-3.0 |
 | zerovec | 0.11.9 | Unicode-3.0 |
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
+| zip | 9.10.1 | MIT |
 | zlib-rs | 0.6.10 | Zlib |
 | zmij | 1.0.23 | MIT |
 | zocket | 0.3.0 | MIT |

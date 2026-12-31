@@ -80,6 +80,8 @@ export function confirmDialog(
   title: string,
   message: string,
   action: string,
+  /** How the button that goes ahead looks: red for what cannot be undone. */
+  look = "danger",
 ): Promise<boolean> {
   return new Promise((resolve) => {
     const finish = (answer: boolean) => {
@@ -90,7 +92,7 @@ export function confirmDialog(
     const cancel = button("取消", () => finish(false));
     modal.body.append(
       h("p", {}, message),
-      buttons(cancel, button(action, () => finish(true), "danger")),
+      buttons(cancel, button(action, () => finish(true), look)),
     );
     cancel.focus();
   });

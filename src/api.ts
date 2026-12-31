@@ -186,6 +186,18 @@ export const api = {
   monitorSample: (hostId: string) =>
     invoke<Snapshot>("monitor_sample", { hostId }),
 
+  /** The version of a newer release, if one has been published. */
+  checkUpdate: () => invoke<{ version: string } | null>("update_check"),
+  /**
+   * Downloads it and puts it in place of this app, which then starts again:
+   * the promise settles only when that could not be done.
+   */
+  installUpdate(onProgress: (progress: { done: number; total: number | null }) => void) {
+    const channel = new Channel<{ done: number; total: number | null }>();
+    channel.onmessage = onProgress;
+    return invoke<void>("update_install", { onProgress: channel });
+  },
+
   /** Lets the backend send more: it holds output the screen is not ready for. */
   termShown: (termId: string, bytes: number) => invoke<void>("term_shown", { termId, bytes }),
 

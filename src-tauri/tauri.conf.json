@@ -36,5 +36,13 @@
     "macOS": {
       "signingIdentity": "-"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDgyRUYyMzBGREIyODc5RkYKUldUL2VTamJEeVB2Z29HK05NdUhJdFpWalowemI4ekpPaWd2OE5lQTFlY1Z1amRaWXFkZkJKMC8K",
+      "endpoints": [
+        "https://github.com/Li-Yan-01/HoloShell/releases/latest/download/latest.json"
+      ]
+    }
   }
 }

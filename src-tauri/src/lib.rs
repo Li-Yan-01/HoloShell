@@ -1,6 +1,7 @@
 //! Tauri commands: the bridge between the web UI and `holoshell-core`.
 
 mod picker;
+mod update;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -722,6 +723,7 @@ fn sftp_cancel(state: State<'_, AppState>, transfer_id: String) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|window, event| {
             // As Mac apps do: closing the window only puts the app away, with
             // its connections and unsaved text. The Dock icon brings it back
@@ -782,6 +784,8 @@ pub fn run() {
             sftp_remove,
             local_exists,
             sftp_cancel,
+            update::update_check,
+            update::update_install,
         ])
         .run(tauri::generate_context!())
         .expect("error while running HoloShell");
