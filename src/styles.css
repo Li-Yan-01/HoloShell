@@ -169,6 +169,7 @@ select {
 /* ---- layout ---- */
 
 #topbar {
+  position: relative;
   height: 36px;
   flex: none;
   display: flex;
@@ -176,6 +177,14 @@ select {
   justify-content: center;
   border-bottom: 1px solid var(--line);
   color: var(--muted);
+}
+
+/* At the right: the window buttons of macOS are at the left. */
+#topbar-actions {
+  position: absolute;
+  right: 8px;
+  display: flex;
+  gap: 2px;
 }
 
 #workbench {
@@ -187,6 +196,15 @@ select {
   grid-template-columns: clamp(220px, 17%, 264px) minmax(0, 1fr) clamp(280px, 24%, 360px);
   gap: 8px;
   padding: 8px;
+}
+
+/* Without the file manager and the processes, the terminal has their room. */
+#workbench.tools-hidden {
+  grid-template-columns: clamp(220px, 17%, 264px) minmax(0, 1fr);
+}
+
+#workbench.tools-hidden #tools {
+  display: none;
 }
 
 .column {

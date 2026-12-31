@@ -14,10 +14,63 @@ import { mountHosts } from "./panels/hosts";
 import { mountMap } from "./panels/map";
 import { mountMonitor } from "./panels/monitor";
 import { mountTerminals } from "./panels/terminals";
-import { connectedHosts, on, reloadHosts, store } from "./store";
+import { connectedHosts, log, on, reloadHosts, store } from "./store";
 import "./styles.css";
 
 const element = (id: string) => document.getElementById(id)!;
+
+/** Where the project lives: what the share button hands out. */
+const PROJECT_URL = "https://github.com/Li-Yan-01/HoloShell";
+
+async function copy(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    // A webview that keeps the clipboard to itself still obeys the old command.
+    const field = h("textarea", { value: text, style: "position: fixed; opacity: 0" });
+    document.body.append(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    if (!copied) throw new Error("clipboard refused");
+  }
+}
+
+/** The buttons at the right end of the title bar. */
+function mountTopBar(root: HTMLElement) {
+  const workbench = element("workbench");
+  // The file manager and the processes give their column to the terminal.
+  const fold = iconButton("sidebar", "", () => show(workbench.classList.contains("tools-hidden")));
+  function show(shown: boolean) {
+    workbench.classList.toggle("tools-hidden", !shown);
+    localStorage.setItem("toolsHidden", shown ? "0" : "1");
+    const label = shown ? "收起文件和进程" : "展开文件和进程";
+    fold.title = label;
+    fold.setAttribute("aria-label", label);
+    fold.setAttribute("aria-expanded", String(shown));
+    fold.classList.toggle("active", !shown);
+  }
+  show(localStorage.getItem("toolsHidden") !== "1");
+
+  let restore = 0;
+  const share = iconButton("share", "分享项目链接", async () => {
+    try {
+      await copy(PROJECT_URL);
+      log("ok", `项目链接已复制：${PROJECT_URL}`);
+      share.replaceChildren(icon("check"));
+      share.title = "链接已复制";
+    } catch {
+      // Still handed out: it can be read off the status bar.
+      log("warn", `没能复制到剪贴板，项目链接：${PROJECT_URL}`);
+    }
+    clearTimeout(restore);
+    restore = window.setTimeout(() => {
+      share.replaceChildren(icon("share"));
+      share.title = "分享项目链接";
+    }, 1600);
+  });
+  root.append(share, fold);
+}
 
 /**
  * The link activity: its latest line in the status bar, the whole of it in a
@@ -96,6 +149,7 @@ async function start() {
   mountFiles(element("files"));
   mountTerminals(element("terminals"));
   mountStatusBar(element("statusbar"));
+  mountTopBar(element("topbar-actions"));
 
   // Prompts are cancelled by the backend after a while; close them with it.
   await listen<HostKeyPrompt>("hostkey-prompt", ({ payload }) => {

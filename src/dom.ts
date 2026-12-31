@@ -64,6 +64,8 @@ const ICONS = {
   monitor: "M4 5h16v11H4zM9 20h6M12 16v4",
   check: "M5 12l5 5 9-10",
   open: "M14 4h6v6M20 4l-8 8M18 14v6H4V6h6",
+  sidebar: "M4 5h16v14H4zM15 5v14",
+  share: "M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8.6 13.5l6.8 4M15.4 6.5l-6.8 4",
 };
 
 export type IconName = keyof typeof ICONS;
