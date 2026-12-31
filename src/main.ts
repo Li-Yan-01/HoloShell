@@ -36,21 +36,27 @@ async function copy(text: string) {
   }
 }
 
-/** The buttons at the right end of the title bar. */
-function mountTopBar(root: HTMLElement) {
+/** The buttons at the two ends of the title bar. */
+function mountTopBar(start: HTMLElement, end: HTMLElement) {
   const workbench = element("workbench");
-  // The file manager and the processes give their column to the terminal.
-  const fold = iconButton("sidebar", "", () => show(workbench.classList.contains("tools-hidden")));
-  function show(shown: boolean) {
-    workbench.classList.toggle("tools-hidden", !shown);
-    localStorage.setItem("toolsHidden", shown ? "0" : "1");
-    const label = shown ? "收起文件和进程" : "展开文件和进程";
-    fold.title = label;
-    fold.setAttribute("aria-label", label);
-    fold.setAttribute("aria-expanded", String(shown));
-    fold.classList.toggle("active", !shown);
+  /**
+   * A button that puts a column of the workbench away, giving its room to the
+   * terminal, and brings it back. What was chosen is remembered.
+   */
+  function fold(iconName: "sidebar" | "sidebar-left", column: "side" | "tools", holds: string) {
+    const button = iconButton(iconName, "", () => show(workbench.classList.contains(`${column}-hidden`)));
+    function show(shown: boolean) {
+      workbench.classList.toggle(`${column}-hidden`, !shown);
+      localStorage.setItem(`${column}Hidden`, shown ? "0" : "1");
+      const label = `${shown ? "收起" : "展开"}${holds}`;
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.setAttribute("aria-expanded", String(shown));
+      button.classList.toggle("active", !shown);
+    }
+    show(localStorage.getItem(`${column}Hidden`) !== "1");
+    return button;
   }
-  show(localStorage.getItem("toolsHidden") !== "1");
 
   let restore = 0;
   const share = iconButton("share", "分享项目链接", async () => {
@@ -69,21 +75,40 @@ function mountTopBar(root: HTMLElement) {
       share.title = "分享项目链接";
     }, 1600);
   });
-  root.append(updateButton(), share, fold);
+  // Each at the end of the title bar that is over its column.
+  start.append(fold("sidebar-left", "side", "主机和链路"));
+  end.append(updateButton(), share, fold("sidebar", "tools", "文件和进程"));
 }
 
 /** How often a newer version is looked for while the app stays open. */
 const UPDATE_CHECK_EVERY = 6 * 60 * 60 * 1000;
 
 /**
- * Appears once a newer version has been published. A click downloads it, puts
- * it in place of this one and starts it.
+ * Appears once a newer version has been published: an icon like its
+ * neighbours, a cloud with an arrow and a dot, in the accent colour. A click downloads the
+ * version, puts it in place of this one and starts it; meanwhile the icon
+ * gives way to how far the download is.
  */
 function updateButton() {
-  const label = h("span", {});
-  const button = h("button", { type: "button", class: "button small primary update", hidden: true }, icon("download"), label);
   let version = "";
-  const offer = () => (label.textContent = `更新 ${version}`);
+  const button = iconButton("update", "", () => void install(), "update");
+  button.hidden = true;
+  /** Three dots that light up in turn: at work, with no telling how far along. */
+  const WORKING = "…";
+  let shown: string | null | undefined;
+  /** The icon, or a few characters in its place while the update comes in. */
+  function show(text: string | null, label: string) {
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    // Left alone when the same: the dots would start over with every piece that arrives.
+    if (text === shown) return;
+    shown = text;
+    button.replaceChildren(
+      text === null ? icon("update") : text === WORKING ? h("span", { class: "dots" }, h("i"), h("i"), h("i")) : text,
+    );
+    button.classList.toggle("text", text !== null);
+  }
+  const offer = () => show(null, `更新到 ${version}`);
 
   async function check() {
     try {
@@ -91,7 +116,6 @@ function updateButton() {
       if (!found || found.version === version) return;
       version = found.version;
       offer();
-      button.title = `下载并安装 HoloShell ${version}`;
       button.hidden = false;
       log("info", `有新版本 ${version}，点右上角的按钮更新`);
     } catch {
@@ -99,22 +123,25 @@ function updateButton() {
     }
   }
 
-  button.onclick = async () => {
+  async function install() {
     const open = connectedHosts().length;
     const ends = open ? `${open} 个连接会断开，未保存的编辑会丢失。` : "";
     const message = `将下载 HoloShell ${version} 并替换当前版本，完成后应用会重新启动。${ends}`;
     if (!(await confirmDialog(`更新到 ${version}`, message, "下载并安装", "primary"))) return;
     button.disabled = true;
+    show("0%", `正在下载 ${version}`);
     try {
       await api.installUpdate(({ done, total }) => {
-        label.textContent = !total ? `下载 ${formatBytes(done)}` : done < total ? `下载 ${Math.floor((done / total) * 100)}%` : "正在安装…";
+        if (total && done >= total) show(WORKING, `正在安装 ${version}`);
+        else if (total) show(`${Math.floor((done / total) * 100)}%`, `正在下载 ${version}`);
+        else show(WORKING, `正在下载 ${version}，已收到 ${formatBytes(done)}`);
       });
     } catch (error) {
       alertDialog("更新没有完成", String(error));
       offer();
     }
     button.disabled = false;
-  };
+  }
 
   // Not at once: the first seconds belong to the window and the host list.
   setTimeout(check, 3000);
@@ -199,7 +226,9 @@ async function start() {
   mountFiles(element("files"));
   mountTerminals(element("terminals"));
   mountStatusBar(element("statusbar"));
-  mountTopBar(element("topbar-actions"));
+  // The window buttons of the Mac are at the left end of the title bar.
+  document.documentElement.classList.toggle("mac", navigator.userAgent.includes("Mac"));
+  mountTopBar(element("topbar-start"), element("topbar-actions"));
 
   // Prompts are cancelled by the backend after a while; close them with it.
   await listen<HostKeyPrompt>("hostkey-prompt", ({ payload }) => {
